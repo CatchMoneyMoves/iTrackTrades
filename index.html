@@ -861,14 +861,14 @@ body.dark .qd-select-count{color:#a9bfd0}
   <div class="page" id="page-settings">
     <div style="max-width:640px">
       <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
-        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Hyperliquid wallet</div>
-        <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:12px;line-height:1.5">Paste your public wallet address. This journal only reads your trades, it never needs a key.</div>
+        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Wallets · Hyperliquid + Lighter</div>
+        <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:12px;line-height:1.5">Paste your public wallet address. Trades from Hyperliquid and Lighter both sync from it. This journal only reads your trades, it never needs a key.</div>
         <div id="hl-wallets-wrap">
           <div id="hl-wallet-list"></div>
           <div class="quick-link-add" onclick="addHlWallet()" title="Add another Hyperliquid wallet"><span style="font-size:12px;flex-shrink:0">+</span> Add wallet</div>
         </div>
         <div style="display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap">
-          <button class="hl-sync-btn" id="hl-sync-btn" style="width:auto;margin:0;padding:9px 16px;font-size:0.85rem" onclick="syncHyperliquid()">Sync now</button>
+          <button class="hl-sync-btn" id="hl-sync-btn" style="width:auto;margin:0;padding:9px 16px;font-size:0.85rem" onclick="syncAllPerps()">Sync now</button>
           <div class="hl-last-sync" id="hl-last-sync" style="padding:0"></div>
         </div>
         <div class="hl-recon" id="hl-recon" style="margin:14px 0 0" title="Journal total vs your real Hyperliquid account value"></div>
@@ -2467,7 +2467,7 @@ function renderLoggedTrades(){
     <div class="trade-card ${cmbMode&&cmbSel.has(String(t.id))?'cmb-selected':''}" onclick="${cmbMode?`cmbToggle('${t.id}')`:`openTradeDetail('${activeDate}',${i})`}">
       ${cmbMode?`<input type="checkbox" class="tc-check" ${cmbSel.has(String(t.id))?'checked':''}>`:`<button class="tc-del" onclick="event.stopPropagation();deleteTrade(${i})">🗑</button>`}
       <div class="trade-card-header">
-        ${t.source==='hyperliquid'?`<span class="tc-source-icon" title="Auto-synced from Hyperliquid">⚡</span>`:''}
+        ${(t.source==='hyperliquid'||t.source==='lighter')?`<span class="tc-source-icon" title="Auto-synced from ${t.source==='lighter'?'Lighter':'Hyperliquid'}">⚡</span>`:''}
         <span class="tc-pair">${t.pair||'—'}</span>
         ${t.direction?`<span class="tc-direction ${t.direction==='Long'?'long':'short'}">${t.direction==='Long'?'▲ LONG':'▼ SHORT'}</span>`:''}
         ${(()=>{const h=getHeldRange(t,activeDate);return h?`<span class="tc-held" title="Held ${h.days} day${h.days>1?'s':''}">⏱ ${h.label}</span>`:'';})()}
@@ -3631,7 +3631,7 @@ async function persistHlWallets(){
 }
 
 async function addHlWallet(){
-  const input=await uiPrompt('Paste your Hyperliquid wallet address. It starts with 0x.','',{title:'Add wallet',ok:'Add',placeholder:'0x…'});
+  const input=await uiPrompt('Paste your wallet address (Hyperliquid or Lighter). It starts with 0x.','',{title:'Add wallet',ok:'Add',placeholder:'0x…'});
   if(input===null)return;
   const v=input.trim();
   if(!v)return;
@@ -4113,6 +4113,184 @@ async function syncHyperliquid(){
     hlSyncing=false;
     if(btn)btn.disabled=false;
   }
+}
+
+// ---- Lighter sync (public data, same wallet list as Hyperliquid) -----------
+// Reads Lighter perp trades by public wallet address. No key, no signature.
+// Round-trip trades are rebuilt from fills: P&L = price move on the closed
+// size minus fees (funding is not included).
+const LT_API='https://mainnet.zklighter.elliot.ai';
+const LT_ACTION_LOOKBACK_MS=120*24*60*60*1000;
+let ltSyncing=false;
+async function ltGet(path,params){
+  const q=new URLSearchParams(params||{}).toString();
+  const r=await fetch(LT_API+path+(q?'?'+q:''));
+  if(!r.ok)throw new Error('Lighter API returned '+r.status);
+  const j=await r.json();
+  if(j&&j.code&&j.code!==200)throw new Error((j.message||'Lighter error')+' ('+j.code+')');
+  return j;
+}
+async function ltAccountIndexes(addr){
+  const out=new Set();
+  const take=list=>(list||[]).forEach(a=>{const i=a&&(a.index!=null?a.index:a.account_index);if(i!=null&&isFinite(Number(i)))out.add(Number(i));});
+  try{
+    const j=await ltGet('/api/v1/accountsByL1Address',{l1_address:addr});
+    take(j.sub_accounts);take(j.accounts);
+  }catch(e){if(e instanceof TypeError)throw e;}
+  if(!out.size){
+    try{
+      const j=await ltGet('/api/v1/account',{by:'l1_address',value:addr});
+      take(j.accounts);take(j.sub_accounts);
+    }catch(e){if(e instanceof TypeError)throw e;}
+  }
+  return [...out];
+}
+async function ltFetchTrades(acct){
+  const all=[];let cursor='';
+  for(let page=0;page<80;page++){
+    const p={account_index:String(acct),sort_by:'timestamp',sort_dir:'desc',limit:'100',market_type:'perp'};
+    if(cursor)p.cursor=cursor;
+    const j=await ltGet('/api/v1/trades',p);
+    const rows=j.trades||[];
+    all.push(...rows);
+    if(rows.length<100||!j.next_cursor)break;
+    cursor=j.next_cursor;
+  }
+  return all;
+}
+// One row per fill, from this account's point of view (signed size: + buy, - sell).
+function ltNormalize(rows,acct){
+  const out=[];
+  (rows||[]).forEach(t=>{
+    if(!t||t.market_kind==='spot')return;
+    const isAsk=Number(t.ask_account_id)===acct,isBid=Number(t.bid_account_id)===acct;
+    if(isAsk===isBid)return; // not ours, or a self-trade
+    const sz=parseFloat(t.size),px=parseFloat(t.price);
+    if(!(sz>0)||!(px>0))return;
+    const usd=parseFloat(t.usd_amount)||sz*px;
+    const isMaker=isAsk?!!t.is_maker_ask:!t.is_maker_ask;
+    const rate=Number(isMaker?t.maker_fee:t.taker_fee)||0; // fee in millionths of notional
+    const coin=String(t.market_symbol||('M'+t.market_id)).replace(/[-\/ ]?(USDC|PERP)$/i,'');
+    out.push({id:String(t.trade_id_str||t.trade_id),acct,coin,time:Number(t.timestamp),signed:(isBid?1:-1)*sz,px,fee:usd*rate/1e6});
+  });
+  return out;
+}
+// Fills -> round-trip trades (open to flat). A fill that flips the position is split.
+function ltGroup(fills){
+  const byCoin={};
+  fills.forEach(f=>(byCoin[f.coin]=byCoin[f.coin]||[]).push(f));
+  const out=[];
+  for(const coin in byCoin){
+    const arr=byCoin[coin].slice().sort((a,b)=>a.time-b.time||(Number(a.id)-Number(b.id)));
+    let pos=0,tr=null;
+    const finish=(t,isOpen)=>{
+      t.entryPrice=t.openSize>0?t.openNotional/t.openSize:0;
+      t.exitPrice=t.closeSize>0?t.closeNotional/t.closeSize:0;
+      t.size=isOpen?Math.max(0,t.openSize-t.closeSize):t.openSize;
+      t.isOpen=isOpen;out.push(t);
+    };
+    for(const f of arr){
+      let rem=f.signed,split=false;const abs=Math.abs(f.signed);
+      while(Math.abs(rem)>1e-9){
+        if(!tr)tr={coin,acct:f.acct,dir:rem>0?1:-1,openSize:0,openNotional:0,closeSize:0,closeNotional:0,pnl:0,fees:0,fillIds:[],entryTime:f.time,exitTime:f.time,partial_exits:[]};
+        if((rem>0)===(tr.dir>0)){
+          tr.openSize+=Math.abs(rem);tr.openNotional+=Math.abs(rem)*f.px;
+          tr.fees+=f.fee*(Math.abs(rem)/abs);
+          pos+=rem;rem=0;
+          const oid=split?f.id+'~':f.id;if(!tr.fillIds.includes(oid))tr.fillIds.push(oid);
+        }else{
+          const q=Math.min(Math.abs(rem),Math.abs(pos));
+          const pnl=(f.px-tr.openNotional/tr.openSize)*q*tr.dir;
+          const fee=f.fee*(q/abs);
+          tr.pnl+=pnl;tr.fees+=fee;tr.closeSize+=q;tr.closeNotional+=q*f.px;
+          tr.partial_exits.push({price:f.px,size:q,time:f.time,pnl:parseFloat(pnl.toFixed(2)),fee:parseFloat(fee.toFixed(4))});
+          pos+=rem>0?q:-q;rem+=rem>0?-q:q;split=true;
+          if(!tr.fillIds.includes(f.id))tr.fillIds.push(f.id);
+        }
+        tr.exitTime=f.time;
+        if(Math.abs(pos)<1e-9){pos=0;finish(tr,false);tr=null;}
+      }
+    }
+    if(tr)finish(tr,true);
+  }
+  return out;
+}
+async function ltApply(groups,cutoff){
+  let created=0,updated=0;
+  for(const g of groups){
+    const ids=g.fillIds.map(i=>'lt:'+g.acct+':'+i);
+    const existing=findExistingTradeByFillIds(ids);
+    if(!existing&&!g.isOpen&&g.exitTime<cutoff)continue;
+    const dk=dateKeyFromMs(g.isOpen?g.entryTime:g.exitTime);
+    const net=g.isOpen?0:parseFloat((g.pnl-g.fees).toFixed(2));
+    const result=g.isOpen?'Open':(net>0?'Win':net<0?'Loss':'Breakeven');
+    const dirName=g.dir>0?'Long':'Short';
+    const nums={
+      pnl:net,result,fees:parseFloat(g.fees.toFixed(2)),
+      size:parseFloat(g.size.toFixed(8)),
+      entry_price:parseFloat(g.entryPrice.toFixed(8)),
+      exit_price:g.isOpen?null:parseFloat(g.exitPrice.toFixed(8)),
+      hl_fill_ids:ids,partial_exits:g.partial_exits,direction:dirName,
+      entry_time:g.entryTime,exit_time:g.isOpen?null:g.exitTime
+    };
+    if(existing){
+      const t=existing.trade;
+      Object.assign(t,nums);t.source='lighter';
+      if(g.isOpen)t.is_draft=true;
+      if(existing.dk!==dk){
+        data[existing.dk].trades.splice(existing.idx,1);
+        if(!data[existing.dk].trades.length)delete data[existing.dk];
+        if(!data[dk])data[dk]={trades:[]};
+        data[dk].trades.push(t);
+      }
+      await cloudUpsertTrade(dk,t);
+      updated++;
+    }else{
+      const trade=Object.assign({
+        id:mfxHashId('lt:'+g.acct+':'+g.fillIds[0]),
+        pair:g.coin,timeframe:'',
+        bias:g.dir>0?'Bullish':'Bearish',setup:'',plan:'',
+        notes:g.isOpen?`Position OPEN — ${dirName.toUpperCase()} ${g.coin} (Lighter) · Entry ${new Date(g.entryTime).toLocaleString()}`:`Auto-synced from Lighter · ${dirName.toUpperCase()} · Entry ${new Date(g.entryTime).toLocaleString()} · Exit ${new Date(g.exitTime).toLocaleString()}`,
+        tags:[],screenshots:[],youtube:'',source:'lighter',is_draft:true
+      },nums);
+      if(!data[dk])data[dk]={trades:[]};
+      data[dk].trades.push(trade);
+      await cloudUpsertTrade(dk,trade);
+      created++;
+    }
+  }
+  return {created,updated};
+}
+async function syncLighter(){
+  if(!hlWallets.length||ltSyncing)return;
+  ltSyncing=true;
+  try{
+    const groups=[];
+    for(const wallet of hlWallets){
+      const idxs=await ltAccountIndexes(wallet);
+      for(const acct of idxs){
+        const rows=await ltFetchTrades(acct);
+        groups.push(...ltGroup(ltNormalize(rows,acct)));
+      }
+    }
+    const r=await ltApply(groups,Date.now()-LT_ACTION_LOOKBACK_MS);
+    if(r.created||r.updated){
+      saveData();
+      renderCalendar();renderQuarterlyOverview();updateStats();
+      const parts=[];
+      if(r.created)parts.push(`${r.created} new`);
+      if(r.updated)parts.push(`${r.updated} updated`);
+      showSyncStatus('synced','✓ Lighter: '+parts.join(', '));
+    }
+  }catch(err){
+    console.error('Lighter sync failed:',err);
+    showSyncStatus('error','⚠ Lighter sync failed');
+    uiAlert('Lighter sync failed: '+(err&&err.message?err.message:err));
+  }finally{ltSyncing=false;}
+}
+async function syncAllPerps(){
+  await syncHyperliquid();
+  await syncLighter();
 }
 
 async function doLogout(){
