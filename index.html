@@ -8125,6 +8125,7 @@ async function ltApply(groups,cutoff){
     if(existing){
       const t=existing.trade;
       Object.assign(t,nums);t.source='lighter';
+      if(!g.isOpen&&/^Position OPEN/.test(t.notes||''))t.notes='Auto-synced from Lighter · '+dirName.toUpperCase()+' · Entry '+new Date(g.entryTime).toLocaleString()+' · Exit '+new Date(g.exitTime).toLocaleString();
       if(g.isOpen)t.is_draft=true;
       if(existing.dk!==dk){
         data[existing.dk].trades.splice(existing.idx,1);
