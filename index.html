@@ -7087,8 +7087,8 @@ function renderHlRecon(){
   const sg=v=>privacyMode?'••••':(v<0?'-$':'+$')+Math.abs(v).toFixed(2);
   const ok=Math.abs(gap)<1;
   el.innerHTML=
-    `<div class="rc-head ${ok?'rc-ok':'rc-warn'}">${ok?'✓ Matches Hyperliquid':'Reconciliation'}</div>`+
-    `<div class="rc-row"><span class="rc-lbl">Hyperliquid</span><span>${m(real)}</span></div>`+
+    `<div class="rc-head ${ok?'rc-ok':'rc-warn'}">${ok?'✓ Matches your exchange balance':'Reconciliation'}</div>`+
+    `<div class="rc-row"><span class="rc-lbl">Exchange</span><span>${m(real)}</span></div>`+
     `<div class="rc-row"><span class="rc-lbl">Journal</span><span>${m(journal)}</span></div>`+
     (ok?'':`<div class="rc-row"><span class="rc-lbl">Gap</span><span>${sg(gap)}</span></div>`+
     `<div class="rc-row"><span class="rc-lbl">· Open positions</span><span>${sg(hlAccount.unrealized)}</span></div>`+
@@ -8182,6 +8182,52 @@ async function syncLighter(opts){
     if(!auto)uiAlert('Lighter sync failed: '+(err&&err.message?err.message:err));
   }finally{ltSyncing=false;}
 }
+
+const ltSnapCache={};
+async function ltSnapshot(wallet,force){
+  const c=ltSnapCache[wallet];
+  if(!force&&c&&Date.now()-c.t<8000)return c.v;
+  const idxs=ltIdxCache[wallet]&&ltIdxCache[wallet].length?ltIdxCache[wallet]:await ltAccountIndexes(wallet);
+  if(idxs.length)ltIdxCache[wallet]=idxs;
+  if(!idxs.length){ltSnapCache[wallet]={t:Date.now(),v:null};return null;}
+  let total=0,unrealized=0;const pos=[];
+  for(const i of idxs){
+    const j=await ltGet('/api/v1/account',{by:'index',value:String(i)});
+    const a=(j.accounts||[])[0];if(!a)continue;
+    total+=parseFloat(a.total_asset_value)||0;
+    (a.positions||[]).forEach(p=>{
+      const sz=parseFloat(p.position)||0;if(!(Math.abs(sz)>1e-9))return;
+      const up=parseFloat(p.unrealized_pnl)||0;unrealized+=up;
+      const sg=Number(p.sign);const long=sg?sg>0:sz>0;
+      pos.push({coin:String(p.symbol||('M'+p.market_id)).replace(/[-\/ ]?(USDC|PERP)$/i,''),long:long,sz:Math.abs(sz),en:parseFloat(p.avg_entry_price)||0,up:up,sl:null,tp:null,r:null});
+    });
+  }
+  const v={total:total,unrealized:unrealized,pos:pos};ltSnapCache[wallet]={t:Date.now(),v:v};return v;
+}
+async function ltSnapshotWallets(wallets){
+  let total=0,unrealized=0,got=false;
+  for(const w of wallets){const s=await ltSnapshot(w);if(s){got=true;total+=s.total;unrealized+=s.unrealized;}}
+  return got?{total:total,unrealized:unrealized}:null;
+}
+(function(){
+  const origAcct=fetchHyperliquidAccount;
+  fetchHyperliquidAccount=async function(wallets){
+    const a=await origAcct(wallets);
+    let l=null;try{l=await ltSnapshotWallets(wallets);}catch(e){console.warn('lighter account',e);}
+    if(!l)return a;
+    if(!a)return {perps:l.total,spot:0,unrealized:l.unrealized,at:Date.now()};
+    return {perps:a.perps+l.total,spot:a.spot,unrealized:a.unrealized+l.unrealized,at:a.at};
+  };
+  const origPos=tdFetchPos;
+  tdFetchPos=async function(){
+    await origPos();
+    try{
+      if(!hlWallets||!hlWallets.length)return;
+      let rows=[];for(const w of hlWallets){const s=await ltSnapshot(w);if(s)rows=rows.concat(s.pos);}
+      if(rows.length){tdPos.rows=tdPos.rows.concat(rows);tdPos.at=tdPos.at||Date.now();if(tdOn()){tdRenderPos();tdRenderRisk();}}
+    }catch(e){console.warn('lighter positions',e);}
+  };
+})();
 
 // Every Hyperliquid sync (button, auto, onboarding) also pulls Lighter.
 (function(){const orig=syncHyperliquid;syncHyperliquid=async function(opts){await orig(opts);try{await syncLighter(opts);}catch(e){console.warn('lighter',e);}};})();
