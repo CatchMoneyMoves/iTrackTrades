@@ -8493,12 +8493,13 @@ async function jrImport(inp){
   const f=inp&&inp.files&&inp.files[0];if(inp)inp.value='';if(!f)return;
   let j;
   try{j=JSON.parse(await f.text());}catch(e){uiAlert('That file is not valid JSON.');return;}
-  const tr=j&&j.trades;
-  if(!j||j.app!=='iTrackTrades-journal'||!tr||typeof tr!=='object'||Array.isArray(tr)){uiAlert('That file is not an iTrackTrades journal export.');return;}
+  const tr=j&&(j.trades||j.data);
+  if(!j||!tr||typeof tr!=='object'||Array.isArray(tr)){uiAlert('That file is not an iTrackTrades export.');return;}
+  if(!j.settings&&(j.quickLinks||j.customPairs))j.settings={links:j.quickLinks,pairs:j.customPairs};
   const have=new Set();Object.keys(data).forEach(k=>(data[k].trades||[]).forEach(t=>have.add(String(t.id))));
   const add=[];Object.keys(tr).forEach(dk=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(dk))return;((tr[dk]&&tr[dk].trades)||[]).forEach(t=>{if(t&&t.id!=null&&!have.has(String(t.id))){have.add(String(t.id));add.push([dk,t]);}});});
   const total=Object.keys(tr).reduce((s,k)=>s+(((tr[k]||{}).trades||[]).length),0);
-  if(!add.length&&!j.settings){uiAlert('Nothing new to import. All '+total+' trades in the file are already here.');return;}
+  if(!add.length){uiAlert('Nothing new to import. All '+total+' trades in the file are already here.');return;}
   if(!await uiConfirm('Import '+add.length+' new trade'+(add.length===1?'':'s')+' from this file? ('+(total-add.length)+' already here will be skipped.)',{title:'Import JSON',ok:'Import'}))return;
   let done=0;
   for(const [dk,t] of add){
