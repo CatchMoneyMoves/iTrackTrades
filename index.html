@@ -3355,9 +3355,11 @@ async function icFetchLt(coin,tf,start,end){
   var base=M[tf]?M[tf][0]:tf,fac=M[tf]?M[tf][1]:1,biv=B[base];
   if(!biv)throw new Error('timeframe');
   var cb=Math.min(5000,Math.ceil((end-start)/biv)+5);
-  var get=async function(a,b){var r=await fetch(LT_API+'/api/v1/candlesticks?market_id='+id+'&resolution='+base+'&start_timestamp='+Math.floor(a)+'&end_timestamp='+Math.floor(b)+'&count_back='+cb);if(!r.ok)throw new Error('http '+r.status);var j=await r.json();return j.candlesticks||[];};
-  var raw=await get(start,end);
-  if(!raw.length)raw=await get(start/1000,end/1000);
+  var one=async function(a,b,n){var r=await fetch(LT_API+'/api/v1/candlesticks?market_id='+id+'&resolution='+base+'&start_timestamp='+Math.floor(a)+'&end_timestamp='+Math.floor(b)+'&count_back='+n);if(!r.ok)throw new Error('candles http '+r.status);var j=await r.json();return j.candlesticks||[];};
+  var cb2=Math.min(cb,500),V=[[start,end,cb],[start/1000,end/1000,cb],[0,end,cb],[0,end/1000,cb],[start,end,cb2],[start/1000,end/1000,cb2],[0,end,cb2],[0,end/1000,cb2]];
+  var raw=[],lastErr=null,k0=window.LT_CV!=null?window.LT_CV:0,order=[];order.push(k0);for(var q=0;q<V.length;q++)if(q!==k0)order.push(q);
+  for(var oi=0;oi<order.length&&!raw.length;oi++){try{var got=await one(V[order[oi]][0],V[order[oi]][1],V[order[oi]][2]);if(got.length){raw=got;window.LT_CV=order[oi];}}catch(e){lastErr=e;}}
+  if(!raw.length)throw (lastErr||new Error('no Lighter candles'));
   var rows=raw.map(function(c){var t=+c.timestamp;if(t<1e11)t*=1000;return {t:t,o:+c.open,h:+c.high,l:+c.low,c:+c.close,v:+c.volume0||0};}).filter(function(c){return isFinite(c.o)&&isFinite(c.c)&&c.t>0;}).sort(function(a,b){return a.t-b.t;});
   if(fac>1){var iv=biv*fac,out=[],cur=null;rows.forEach(function(c){var k=Math.floor(c.t/iv)*iv;if(!cur||cur.t!==k){cur={t:k,o:c.o,h:c.h,l:c.l,c:c.c,v:c.v};out.push(cur);}else{cur.h=Math.max(cur.h,c.h);cur.l=Math.min(cur.l,c.l);cur.c=c.c;cur.v+=c.v;}});rows=out;}
   return rows;
@@ -8266,7 +8268,7 @@ async function ltSnapshotWallets(wallets){
 })();
 
 // Every Hyperliquid sync (button, auto, onboarding) also pulls Lighter.
-(function(){const orig=syncHyperliquid;syncHyperliquid=async function(opts){await orig(opts);try{await syncLighter(opts);}catch(e){console.warn('lighter',e);}};})();
+(function(){const orig=syncHyperliquid;syncHyperliquid=async function(opts){await orig(opts);try{await syncLighter(opts);}catch(e){console.warn('lighter',e);}try{if(hlAccount){hlAnchorBalance(true);cloudSaveSettings();updateStats();}}catch(e){}};})();
 async function doLogout(){
   if(!await uiConfirm('Sign out?',{title:'Sign out',ok:'Sign out'}))return;
   await supabaseClient.auth.signOut();
