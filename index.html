@@ -2360,11 +2360,15 @@ let playbook=[],pbSetups=[],pbTags={},pbDescs={},tourDone=false;
 let startPref='',qlOn=true,riskPt=0; // start screen, quick links on/off, risk per trade %
 let onbState={s:0,x:0,d:0},tdLayout=[];try{var _ob=JSON.parse(localStorage.getItem('itt_onb')||'null');if(_ob)onbState={s:+_ob.s||0,x:_ob.x?1:0,d:_ob.d?1:0};}catch(e){}
 let riskCfg={mode:'usd',val:0}; // daily max loss: mode 'usd' or 'pct', val>0 means on
+var walletLabels=(function(){try{return JSON.parse(localStorage.getItem('tj2_wallet_labels')||'{}')||{};}catch(e){return {};}})();
+function wlGet(w){return walletLabels[String(w).toLowerCase()]||'';}
+async function wlEdit(i){const w=hlWallets[i];if(!w)return;const v=await uiPrompt('Name this wallet, for example Hyperliquid, Lighter or Aster. Clear it to remove the name.',wlGet(w),{title:'Wallet name',ok:'Save',placeholder:'Name'});if(v===null)return;const t=v.trim().slice(0,30);if(t)walletLabels[w.toLowerCase()]=t;else delete walletLabels[w.toLowerCase()];try{localStorage.setItem('tj2_wallet_labels',JSON.stringify(walletLabels));}catch(e){}try{pbPersist();}catch(e){}renderHlStatus();}
 function pbApply(pb){
   const strs=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()):[];
   if(Array.isArray(pb)){playbook=pb;return;}
   if(pb&&typeof pb==='object'){startPref=typeof pb.st==='string'?pb.st:'';tdLayout=Array.isArray(pb.lay)?pb.lay:[];if(typeof tdApplyLayout==='function'&&document.getElementById('td-grid'))try{tdApplyLayout();}catch(e){}if(pb.ob&&typeof pb.ob==='object'&&(+pb.ob.s||0)>=onbState.s)onbState={s:+pb.ob.s||0,x:pb.ob.x?1:0,d:pb.ob.d?1:0};qlOn=pb.ql!==false;riskPt=parseFloat(pb.rpt)>0?parseFloat(pb.rpt):0;applyQl();playbook=Array.isArray(pb.notes)?pb.notes:[];tourDone=pb.tour===true;
     balMode=pb.bal==='closed'?'closed':'live';if(pb.th&&typeof ittApplyTheme==='function')ittApplyTheme(pb.th,true);
+    if(pb.wl&&typeof pb.wl==='object'&&!Array.isArray(pb.wl)){const m={};Object.keys(pb.wl).slice(0,50).forEach(k=>{if(typeof pb.wl[k]==='string'&&pb.wl[k].trim())m[k.toLowerCase()]=pb.wl[k].trim().slice(0,30);});walletLabels=m;try{localStorage.setItem('tj2_wallet_labels',JSON.stringify(m));}catch(e){}}
     psHidden=strs(pb.hp).slice(0,300);
     pairAlias={};if(pb.pa&&typeof pb.pa==='object'&&!Array.isArray(pb.pa)){Object.keys(pb.pa).slice(0,500).forEach(k=>{const v=pb.pa[k];if(typeof v==='string'&&v.trim()&&k.trim())pairAlias[k.trim().slice(0,40)]=v.trim().slice(0,40);});}
     riskCfg={mode:(pb.risk&&pb.risk.mode==='pct')?'pct':'usd',val:(pb.risk&&isFinite(parseFloat(pb.risk.val))&&parseFloat(pb.risk.val)>0)?parseFloat(pb.risk.val):0};pbSetups=strs(pb.setups);pbTags={};pbDescs={};
@@ -2376,7 +2380,7 @@ function pbApply(pb){
 let balMode='live';
 let pairAlias={}; // ticker -> combined name (display only; trades keep their own ticker)
 let psHidden=[]; // pairs hidden from the Summary table only (numbers and charts still count them)
-function pbData(){return {notes:playbook,setups:pbSetups,tags:pbTags,descs:pbDescs,tour:tourDone,risk:riskCfg,bal:balMode,th:(typeof ittTheme==='string'?ittTheme:'violet'),hp:psHidden,pa:pairAlias,st:startPref,ql:qlOn,rpt:riskPt,ob:onbState,lay:tdLayout};}
+function pbData(){return {notes:playbook,setups:pbSetups,tags:pbTags,descs:pbDescs,tour:tourDone,risk:riskCfg,bal:balMode,th:(typeof ittTheme==='string'?ittTheme:'violet'),hp:psHidden,pa:pairAlias,st:startPref,ql:qlOn,rpt:riskPt,ob:onbState,lay:tdLayout,wl:walletLabels};}
 try{pbApply(JSON.parse(localStorage.getItem('tj2_playbook')||'null'));}catch(e){}
 let customPairs=[];
 
@@ -7175,8 +7179,10 @@ function renderHlStatus(){
     } else {
       listEl.innerHTML=hlWallets.map((w,i)=>{
         const short=w.slice(0,6)+'…'+w.slice(-4);
+        const lb=wlGet(w);
         return `<div class="hl-wallet-row" title="${w}">
-          <span class="hl-addr" onclick="editHlWallet(${i})">${short}</span>
+          <span class="hl-addr" onclick="wlEdit(${i})">${lb?lb.replace(/[<>&"]/g,'')+' <span style="color:#8493a1;font-size:.78em">'+short+'</span>':short}</span>
+          <button class="ql-icon-btn" onclick="wlEdit(${i})" title="Name this wallet" aria-label="Name this wallet">🏷️</button>
           <button class="ql-icon-btn hl-star${i===0?' on':''}" onclick="starHlWallet(${i})" title="${i===0?'Default wallet for your balance':'Use this wallet for your balance'}" aria-label="${i===0?'Default wallet for your balance':'Use this wallet for your balance'}" aria-pressed="${i===0?'true':'false'}">${i===0?'★':'☆'}</button>
           <button class="ql-icon-btn" onclick="editHlWallet(${i})" title="Edit" style="color:#0077c0">✏️</button>
           <button class="ql-icon-btn" onclick="removeHlWallet(${i})" title="Remove" style="color:#b91c1c">×</button>
@@ -7231,6 +7237,7 @@ async function addHlWallet(){
     return;
   }
   hlWallets.push(v);
+  try{const nm=await uiPrompt('Name this wallet (optional), for example Lighter or Aster.','',{title:'Wallet name',ok:'Save',placeholder:'Name'});if(nm&&nm.trim()){walletLabels[v.toLowerCase()]=nm.trim().slice(0,30);localStorage.setItem('tj2_wallet_labels',JSON.stringify(walletLabels));try{pbPersist();}catch(e){}}}catch(e){}
   await persistHlWallets();
   hlAutoSync(true);
 }
@@ -8439,8 +8446,7 @@ async function syncAster(opts){
     }else if(!any&&priv&&!auto){uiAlert('Aster found this address, but its account privacy is on, so trades are hidden. Turn privacy off in Aster to sync.');}
   }catch(err){
     console.error('Aster sync failed:',err);
-    showSyncStatus('error','⚠ Aster sync failed');
-    if(!auto)uiAlert('Aster sync failed: '+(err&&err.message?err.message:err));
+    if(!/Could not reach/i.test(String(err&&err.message||err))){showSyncStatus('error','⚠ Aster sync failed');if(!auto)uiAlert('Aster sync failed: '+(err&&err.message?err.message:err));}
   }finally{asSyncing=false;}
 }
 (function(){
