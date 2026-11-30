@@ -2013,7 +2013,7 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
       <button class="privacy-toggle" id="privacy-toggle" onclick="togglePrivacy()" title="Toggle $ / % mode (Ctrl+H)">$</button>
     </div>
     <div class="top-actions" id="top-actions">
-        <button type="button" class="dock-sync" id="hl-top-sync-btn" onclick="syncHyperliquid()" title="Sync trades from Hyperliquid"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg><span>Sync</span><small id="hl-top-last-sync">Hyperliquid</small></button>
+        <button type="button" class="dock-sync" id="hl-top-sync-btn" onclick="syncHyperliquid()" title="Sync trades from Hyperliquid and Lighter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg><span>Sync</span><small id="hl-top-last-sync">Hyperliquid</small></button>
         <button type="button" class="top-ic" id="top-settings" aria-label="Settings" title="Settings" onclick="showPage('settings',null)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
       </div>
   </div>
@@ -2132,7 +2132,7 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
     <div class="wl-wrap">
       <div class="wl-head">
         <div class="wl-title">Watchlist</div>
-        <div class="wl-sub">Live Hyperliquid prices for the pairs you follow. Tap one to open its chart.</div>
+        <div class="wl-sub">Live prices for the pairs you follow, from Hyperliquid and Lighter. Tap one to open its chart.</div>
       </div>
       <div class="wl-grid">
         <div class="wl-side">
@@ -3030,7 +3030,24 @@ function wlPlaceLinks(on){
 }
 function wlSay(t){var m=document.getElementById('wl-msg');if(m)m.textContent=t||'';}
 function wlFmt(p){if(!isFinite(p))return'—';var d=p>=1000?1:p>=100?2:p>=1?3:p>=0.1?4:6;return p.toLocaleString('en-US',{minimumFractionDigits:Math.min(d,2),maximumFractionDigits:d});}
+var LT_MKT={};
+function wlDisp(n){n=String(n==null?'':n);return n.indexOf('lt:')===0?n.slice(3):n;}
+async function wlFetchLt(){
+  var r=await fetch(LT_API+'/api/v1/orderBookDetails?filter=perp');
+  if(!r.ok)throw new Error('http '+r.status);
+  var j=await r.json(),out={};
+  (j.order_book_details||[]).forEach(function(d){
+    if(!d||!d.symbol||d.market_type==='spot')return;
+    if(d.status&&String(d.status).toLowerCase()!=='active')return;
+    var sym=String(d.symbol).replace(/[-\/ ]?(USDC|PERP)$/i,''),px=parseFloat(d.last_trade_price),chg=parseFloat(d.daily_price_change);
+    var prev=isFinite(px)&&isFinite(chg)&&chg>-100?px/(1+chg/100):NaN;
+    LT_MKT[sym]=Number(d.market_id);
+    out['lt:'+sym]={px:px,prev:prev,fund:NaN,vol:parseFloat(d.daily_quote_token_volume),oi:parseFloat(d.open_interest)*px};
+  });
+  return out;
+}
 async function wlFetchDex(dex){
+  if(dex==='lt')return wlFetchLt();
   var body={type:'metaAndAssetCtxs'};if(dex)body.dex=dex;
   var r=await fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!r.ok)throw new Error('http '+r.status);
@@ -3039,7 +3056,7 @@ async function wlFetchDex(dex){
   return out;
 }
 async function wlLoadAll(){
-  try{var res=await Promise.all([wlFetchDex(''),wlFetchDex('xyz').catch(function(){return{};})]);var m={};res.forEach(function(o){Object.assign(m,o);});wlAll=Object.keys(m);Object.assign(wlMeta,m);
+  try{var res=await Promise.all([wlFetchDex(''),wlFetchDex('xyz').catch(function(){return{};}),wlFetchDex('lt').catch(function(){return{};})]);var m={};res.forEach(function(o){Object.assign(m,o);});wlAll=Object.keys(m);Object.assign(wlMeta,m);
 }catch(e){}
 }
 async function wlRefresh(){
@@ -3074,8 +3091,8 @@ function wlRenderHead(){
   if(!wlSel){h.innerHTML='';return;}
   var m=wlMeta[wlSel],c=wlChg(wlSel),cls=c===null?'wl-flat':c>=0?'wl-up':'wl-dn';
   var fs=wlIsFull();
-  var navb=fs?'<button type="button" class="wl-navbtn" data-go="calendar" aria-label="Calendar" title="Calendar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span>Calendar</span></button><button type="button" class="wl-navbtn" data-go="playbook" aria-label="Playbook" title="Playbook"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Playbook</span></button><div class="wl-fsbal" role="button" tabindex="0" onclick="balanceClick()" title="Tap to hide or show your balance"><b id="wl-fs-balv"></b><small id="wl-fs-ball"></small></div><button type="button" class="wl-navbtn wl-fssync" id="wl-fs-sync" onclick="syncHyperliquid()" aria-label="Sync trades from Hyperliquid" title="Sync trades from Hyperliquid"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg></button>':'';
-  h.innerHTML='<div class="wl-hl">'+(fs?'':'<button type="button" class="wl-pname wl-pick" id="wl-pick" aria-haspopup="dialog" aria-label="Choose a market">'+pbEsc(wlSel)+'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="wl-star'+(wlPairs.indexOf(wlSel)>-1?' on':'')+'" data-star="'+pbEsc(wlSel)+'" aria-label="Favorite" aria-pressed="'+(wlPairs.indexOf(wlSel)>-1)+'">'+WL_STAR+'</button> ')+(fs?'':'<span class="wl-px">'+(m?wlFmt(m.px):'—')+'</span> <span class="wl-chg '+cls+'">'+(c===null?'':(c>=0?'+':'')+c.toFixed(2)+'%')+'</span>')+navb+'</div>'+(fs&&wlQlInline()?'<div class="wl-qlin" id="wl-qlin"></div>':'')+'<div class="wl-pact"><button type="button" class="wl-themebtn'+(icLockAll()?' on':'')+'" id="wl-lock-btn" aria-pressed="'+icLockAll()+'" aria-label="'+(icLockAll()?'Unlock all drawings':'Lock all drawings')+'" title="'+(icLockAll()?'Drawings locked. Tap to unlock':'Lock all drawings')+'">'+(icLockAll()?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>')+'</button><button type="button" class="wl-themebtn" id="wl-theme-btn" aria-label="'+(wlChartDark()?'Switch chart to light':'Switch chart to dark')+'" title="'+(wlChartDark()?'Light chart':'Dark chart')+'">'+(wlChartDark()?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>')+'</button><button type="button" class="wl-themebtn" id="wl-full-btn" aria-label="'+(wlIsFull()?'Exit full screen':'Full screen')+'" title="'+(wlIsFull()?'Exit full screen':'Full screen')+'">'+(wlIsFull()?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>')+'</button><a class="wl-trade" target="_blank" rel="noopener noreferrer" href="https://app.hyperliquid.xyz/trade/'+encodeURIComponent(wlSel)+'" title="Open this pair on Hyperliquid">Hyperliquid ↗</a></div>';
+  var navb=fs?'<button type="button" class="wl-navbtn" data-go="calendar" aria-label="Calendar" title="Calendar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span>Calendar</span></button><button type="button" class="wl-navbtn" data-go="playbook" aria-label="Playbook" title="Playbook"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Playbook</span></button><div class="wl-fsbal" role="button" tabindex="0" onclick="balanceClick()" title="Tap to hide or show your balance"><b id="wl-fs-balv"></b><small id="wl-fs-ball"></small></div><button type="button" class="wl-navbtn wl-fssync" id="wl-fs-sync" onclick="syncHyperliquid()" aria-label="Sync trades from Hyperliquid and Lighter" title="Sync trades from Hyperliquid and Lighter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg></button>':'';
+  h.innerHTML='<div class="wl-hl">'+(fs?'':'<button type="button" class="wl-pname wl-pick" id="wl-pick" aria-haspopup="dialog" aria-label="Choose a market">'+pbEsc(wlDisp(wlSel))+'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="wl-star'+(wlPairs.indexOf(wlSel)>-1?' on':'')+'" data-star="'+pbEsc(wlSel)+'" aria-label="Favorite" aria-pressed="'+(wlPairs.indexOf(wlSel)>-1)+'">'+WL_STAR+'</button> ')+(fs?'':'<span class="wl-px">'+(m?wlFmt(m.px):'—')+'</span> <span class="wl-chg '+cls+'">'+(c===null?'':(c>=0?'+':'')+c.toFixed(2)+'%')+'</span>')+navb+'</div>'+(fs&&wlQlInline()?'<div class="wl-qlin" id="wl-qlin"></div>':'')+'<div class="wl-pact"><button type="button" class="wl-themebtn'+(icLockAll()?' on':'')+'" id="wl-lock-btn" aria-pressed="'+icLockAll()+'" aria-label="'+(icLockAll()?'Unlock all drawings':'Lock all drawings')+'" title="'+(icLockAll()?'Drawings locked. Tap to unlock':'Lock all drawings')+'">'+(icLockAll()?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>')+'</button><button type="button" class="wl-themebtn" id="wl-theme-btn" aria-label="'+(wlChartDark()?'Switch chart to light':'Switch chart to dark')+'" title="'+(wlChartDark()?'Light chart':'Dark chart')+'">'+(wlChartDark()?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>')+'</button><button type="button" class="wl-themebtn" id="wl-full-btn" aria-label="'+(wlIsFull()?'Exit full screen':'Full screen')+'" title="'+(wlIsFull()?'Exit full screen':'Full screen')+'">'+(wlIsFull()?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>')+'</button><a class="wl-trade" target="_blank" rel="noopener noreferrer" href="'+(String(wlSel).indexOf('lt:')===0?'https://app.lighter.xyz/trade/'+encodeURIComponent(wlDisp(wlSel)):'https://app.hyperliquid.xyz/trade/'+encodeURIComponent(wlSel))+'" title="Open this pair on '+(String(wlSel).indexOf('lt:')===0?'Lighter':'Hyperliquid')+'">'+(String(wlSel).indexOf('lt:')===0?'Lighter':'Hyperliquid')+' ↗</a></div>';
   try{wlFsBal();}catch(e){}
   if(held){var qi=document.getElementById('wl-qlin');if(qi&&lk0){qi.appendChild(lk0);wlFitLinks();}}
 }
@@ -3230,6 +3247,8 @@ async function icLiveFetch(){
   if(!ic||!icPosOn()||!hlWallets||!hlWallets.length||icLive.busy)return;
   var coin=ic.coin,dex=String(coin).indexOf(':')>0?String(coin).split(':')[0]:'';icLive.busy=true;
   try{
+    if(String(coin).indexOf('lt:')===0){var ll=[];for(var wi=0;wi<hlWallets.length;wi++){var sn=await ltSnapshot(hlWallets[wi]);if(sn)sn.pos.forEach(function(p){if(p.coin===String(coin).slice(3))ll.push({k:'en',p:p.en});});}
+      var wasL=JSON.stringify(icLive.lines),nowL=JSON.stringify(ll);if(ic&&ic.coin===coin){icLive.coin=coin;icLive.lines=ll;icLive.at=Date.now();if(wasL!==nowL)icRender();}return;}
     var post=function(b){if(dex)b.dex=dex;return fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json();});};
     var res=await Promise.all(hlWallets.map(function(w){return Promise.all([post({type:'clearinghouseState',user:w}),post({type:'frontendOpenOrders',user:w})]);}));
     var lines=[],cl=String(coin).toLowerCase();
@@ -3248,8 +3267,8 @@ function icLiveDraw(x,T){if(!icPosOn()||!icLive.lines.length||icLive.coin!==ic.c
     if(l.k!=='en'){x.font='700 11px Inter,system-ui,sans-serif';var t=l.k==='tp'?'TP':'SL',w=x.measureText(t).width+12;x.fillStyle=col;x.fillRect(10,y-9,w,18);x.fillStyle=icInk(col);x.textBaseline='middle';x.fillText(t,16,y);x.textBaseline='alphabetic';}
     icTag(x,y,icFmt(l.p),col,icInk(col));});}
 
-function icMkList(coin){var cl=String(coin).toLowerCase(),out=[];
-  try{Object.keys(data).forEach(function(dk){(data[dk].trades||[]).forEach(function(t){if(!t||t.archived)return;var raw=String(t.pair||'').trim(),nm=String(pairAlias[raw]||raw).toLowerCase();if(raw.toLowerCase()!==cl&&nm!==cl)return;
+function icMkList(coin){var isLt=String(coin).indexOf('lt:')===0,cl=(isLt?String(coin).slice(3):String(coin)).toLowerCase(),out=[];
+  try{Object.keys(data).forEach(function(dk){(data[dk].trades||[]).forEach(function(t){if(!t||t.archived)return;if((t.source==='lighter')!==isLt)return;var raw=String(t.pair||'').trim(),nm=String(pairAlias[raw]||raw).toLowerCase();if(raw.toLowerCase()!==cl&&nm!==cl)return;
     var d=String(t.direction||'').toLowerCase(),L=(d==='long'||d==='buy'),S=(d==='short'||d==='sell');if(!L&&!S)return;
     var et=Number(t.entry_time),xt=Number(t.exit_time);if(!et)return;
     out.push({dir:L?1:-1,et:et,ep:Number(t.entry_price)||0,xt:xt>0?xt:0,xp:Number(t.exit_price)||0,pnl:Number(t.pnl)||0});});});}catch(e){}
@@ -3281,7 +3300,7 @@ var IC_BGP=[['','Default',''],['#0b0f14','Midnight','#030507'],['#131722','Slate
 function icBgPair(c1){c1=String(c1||'').toLowerCase();for(var i=0;i<IC_BGP.length;i++)if(IC_BGP[i][0]===c1)return IC_BGP[i][2];
   var h=c1.replace('#','');if(h.length!==6)return '#000000';var f=icLum(c1)>0.55?0.92:0.5,o='#';for(var j=0;j<3;j++){var v=Math.round(parseInt(h.substr(j*2,2),16)*f);o+=('0'+v.toString(16)).slice(-2);}return o;}
 function icSetRender(){if(!ic)return;var el=ic.root.querySelector('.ic-set'),T=icTheme(),sw=function(k,arr,cur){return arr.map(function(c){var on=c.toLowerCase()===String(cur).toLowerCase();return '<button type="button" data-k="'+k+'" data-c="'+c+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'" aria-label="'+(k==='up'?'Up':'Down')+' candle color '+c+'" style="--sw:'+c+'"></button>';}).join('')+'<label class="ic-custom" title="Pick any color"><input type="color" data-k="'+k+'" value="'+(/^#[0-9a-f]{6}$/i.test(cur)?cur:'#26a69a')+'" aria-label="Pick any '+(k==='up'?'up':'down')+' candle color"><span style="--sw:'+cur+'"></span></label>';};
-  var c0=icCandleCols(),bgm=c0.bgm==='grad'?'grad':'solid',cur=(c0.bg1||'').toLowerCase();var tabs=[['candles','Candles'],['background','Background'],['display','Display']];var nav='<div class="ics-nav" role="tablist">'+tabs.map(function(t){var on=icSetTab===t[0];return '<button type="button" role="tab" data-ictab="'+t[0]+'" class="'+(on?'on':'')+'" aria-selected="'+on+'">'+t[1]+'</button>';}).join('')+'</div>';var bg='<div class="ic-set-r"><span>Style</span><div><button type="button" class="ic-fmt'+(bgm==='solid'?' on':'')+'" data-bgm="solid">Solid</button><button type="button" class="ic-fmt'+(bgm==='grad'?' on':'')+'" data-bgm="grad">Gradient</button></div></div>'+'<div class="ics-sub">Presets</div><div class="ics-bgs">'+IC_BGP.map(function(b){var on=b[0]===cur;var st=b[0]?'background:'+b[0]:'background:'+(ic.dark?'#0b0f14':'#ffffff');return '<button type="button" class="ics-bg'+(on?' on':'')+'" data-bgp="'+b[0]+'" data-bgp2="'+b[2]+'" aria-pressed="'+on+'"><span style="'+st+'"></span>'+b[1]+'</button>';}).join('')+'</div>'+'<div class="ic-set-r"><span>'+(bgm==='grad'?'Top color':'Color')+'</span><div><label class="ic-custom" title="Pick any color"><input type="color" data-k="bg1" value="'+(/^#[0-9a-f]{6}$/i.test(c0.bg1||'')?c0.bg1:(ic.dark?'#0b0f14':'#ffffff'))+'" aria-label="Background color"><span style="--sw:'+(c0.bg1||(ic.dark?'#0b0f14':'#ffffff'))+'"></span></label></div></div>'+(bgm==='grad'?'<div class="ic-set-r"><span>Bottom color</span><div><label class="ic-custom" title="Pick any color"><input type="color" data-k="bg2" value="'+(/^#[0-9a-f]{6}$/i.test(c0.bg2||'')?c0.bg2:'#000000')+'" aria-label="Bottom background color"><span style="--sw:'+(c0.bg2||'#000000')+'"></span></label></div></div>':'');var sec=icSetTab==='background'?bg:icSetTab==='display'?'<div class="ic-set-r"><span>Trade</span><div><a class="ic-fmt on" style="display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap" target="_blank" rel="noopener noreferrer" href="https://app.hyperliquid.xyz/trade/'+encodeURIComponent(ic.coin)+'">Open on Hyperliquid ↗</a></div></div><div class="ic-set-r"><span>Time</span><div><button type="button" class="ic-fmt'+(icH12()?'':' on')+'" data-fmt="24" aria-pressed="'+(!icH12())+'">24h</button><button type="button" class="ic-fmt'+(icH12()?' on':'')+'" data-fmt="12" aria-pressed="'+icH12()+'">AM/PM</button></div></div><div class="ic-set-r"><span>Trades</span><div><button type="button" class="ic-fmt'+(icMkOn()?' on':'')+'" data-mkv="1" aria-pressed="'+icMkOn()+'">Show</button><button type="button" class="ic-fmt'+(icMkOn()?'':' on')+'" data-mkv="0" aria-pressed="'+(!icMkOn())+'">Hide</button></div></div><div class="ic-set-r"><span>Positions</span><div><button type="button" class="ic-fmt'+(icPosOn()?' on':'')+'" data-posv="1" aria-pressed="'+icPosOn()+'">Show</button><button type="button" class="ic-fmt'+(icPosOn()?'':' on')+'" data-posv="0" aria-pressed="'+(!icPosOn())+'">Hide</button></div></div>'+icPosColRow()+'':'<div class="ic-set-r"><span>Up</span><div>'+sw('up',IC_UPS,T.up)+'</div></div><div class="ic-set-r"><span>Down</span><div>'+sw('dn',IC_DNS,T.dn)+'</div></div>'+icPairRow('Border','bup','bdn',T)+icPairRow('Wick','wup','wdn',T)+'';el.innerHTML='<div class="ics-head"><b>Chart settings</b><button type="button" class="ics-x" data-set="done" aria-label="Close">×</button></div>'+nav+'<div class="ics-body">'+sec+'</div><div class="ic-cust-f"><button type="button" data-set="reset">Reset</button><button type="button" data-set="done" class="pri">Done</button></div>';}
+  var c0=icCandleCols(),bgm=c0.bgm==='grad'?'grad':'solid',cur=(c0.bg1||'').toLowerCase();var tabs=[['candles','Candles'],['background','Background'],['display','Display']];var nav='<div class="ics-nav" role="tablist">'+tabs.map(function(t){var on=icSetTab===t[0];return '<button type="button" role="tab" data-ictab="'+t[0]+'" class="'+(on?'on':'')+'" aria-selected="'+on+'">'+t[1]+'</button>';}).join('')+'</div>';var bg='<div class="ic-set-r"><span>Style</span><div><button type="button" class="ic-fmt'+(bgm==='solid'?' on':'')+'" data-bgm="solid">Solid</button><button type="button" class="ic-fmt'+(bgm==='grad'?' on':'')+'" data-bgm="grad">Gradient</button></div></div>'+'<div class="ics-sub">Presets</div><div class="ics-bgs">'+IC_BGP.map(function(b){var on=b[0]===cur;var st=b[0]?'background:'+b[0]:'background:'+(ic.dark?'#0b0f14':'#ffffff');return '<button type="button" class="ics-bg'+(on?' on':'')+'" data-bgp="'+b[0]+'" data-bgp2="'+b[2]+'" aria-pressed="'+on+'"><span style="'+st+'"></span>'+b[1]+'</button>';}).join('')+'</div>'+'<div class="ic-set-r"><span>'+(bgm==='grad'?'Top color':'Color')+'</span><div><label class="ic-custom" title="Pick any color"><input type="color" data-k="bg1" value="'+(/^#[0-9a-f]{6}$/i.test(c0.bg1||'')?c0.bg1:(ic.dark?'#0b0f14':'#ffffff'))+'" aria-label="Background color"><span style="--sw:'+(c0.bg1||(ic.dark?'#0b0f14':'#ffffff'))+'"></span></label></div></div>'+(bgm==='grad'?'<div class="ic-set-r"><span>Bottom color</span><div><label class="ic-custom" title="Pick any color"><input type="color" data-k="bg2" value="'+(/^#[0-9a-f]{6}$/i.test(c0.bg2||'')?c0.bg2:'#000000')+'" aria-label="Bottom background color"><span style="--sw:'+(c0.bg2||'#000000')+'"></span></label></div></div>':'');var sec=icSetTab==='background'?bg:icSetTab==='display'?'<div class="ic-set-r"><span>Trade</span><div><a class="ic-fmt on" style="display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap" target="_blank" rel="noopener noreferrer" href="'+(String(ic.coin).indexOf('lt:')===0?'https://app.lighter.xyz/trade/'+encodeURIComponent(wlDisp(ic.coin)):'https://app.hyperliquid.xyz/trade/'+encodeURIComponent(ic.coin))+'">Open on '+(String(ic.coin).indexOf('lt:')===0?'Lighter':'Hyperliquid')+' ↗</a></div></div><div class="ic-set-r"><span>Time</span><div><button type="button" class="ic-fmt'+(icH12()?'':' on')+'" data-fmt="24" aria-pressed="'+(!icH12())+'">24h</button><button type="button" class="ic-fmt'+(icH12()?' on':'')+'" data-fmt="12" aria-pressed="'+icH12()+'">AM/PM</button></div></div><div class="ic-set-r"><span>Trades</span><div><button type="button" class="ic-fmt'+(icMkOn()?' on':'')+'" data-mkv="1" aria-pressed="'+icMkOn()+'">Show</button><button type="button" class="ic-fmt'+(icMkOn()?'':' on')+'" data-mkv="0" aria-pressed="'+(!icMkOn())+'">Hide</button></div></div><div class="ic-set-r"><span>Positions</span><div><button type="button" class="ic-fmt'+(icPosOn()?' on':'')+'" data-posv="1" aria-pressed="'+icPosOn()+'">Show</button><button type="button" class="ic-fmt'+(icPosOn()?'':' on')+'" data-posv="0" aria-pressed="'+(!icPosOn())+'">Hide</button></div></div>'+icPosColRow()+'':'<div class="ic-set-r"><span>Up</span><div>'+sw('up',IC_UPS,T.up)+'</div></div><div class="ic-set-r"><span>Down</span><div>'+sw('dn',IC_DNS,T.dn)+'</div></div>'+icPairRow('Border','bup','bdn',T)+icPairRow('Wick','wup','wdn',T)+'';el.innerHTML='<div class="ics-head"><b>Chart settings</b><button type="button" class="ics-x" data-set="done" aria-label="Close">×</button></div>'+nav+'<div class="ics-body">'+sec+'</div><div class="ic-cust-f"><button type="button" data-set="reset">Reset</button><button type="button" data-set="done" class="pri">Done</button></div>';}
 function icPosColRow(){var C=icPosCols(),pk=function(k,v,lab){return '<label class="ic-pk" title="'+lab+'"><input type="color" data-k="'+k+'" value="'+v+'" aria-label="'+lab+' line color"><span style="--sw:'+v+'"></span><small>'+lab+'</small></label>';};
   return '<div class="ic-set-r"><span>Lines</span><div>'+pk('pen',C.en,'Entry')+pk('ptp',C.tp,'TP')+pk('psl',C.sl,'SL')+'</div></div>';}
 function icPairRow(label,ku,kd,T){var C=icCandleCols(),pk=function(k,base,lab){var v=C[k]||base;return '<label class="ic-pk" title="'+lab+'"><input type="color" data-k="'+k+'" value="'+(/^#[0-9a-f]{6}$/i.test(v)?v:'#888888')+'" aria-label="'+label+' color for '+lab.toLowerCase()+' candles"><span style="--sw:'+v+'"></span><small>'+lab+'</small></label>';};
@@ -3327,7 +3346,24 @@ async function icRemoteSave(coin,d){
   try{var r=await supabaseClient.from('chart_drawings').upsert({user_id:currentUser.id,coin:coin,data:d,updated_at:new Date().toISOString()},{onConflict:'user_id,coin'});
     if(r.error)icRemoteErr(r.error);}catch(e){}
 }
+async function icFetchLt(coin,tf,start,end){
+  var sym=String(coin).slice(3),id=LT_MKT[sym];
+  if(id==null){try{var o=await wlFetchLt();Object.assign(wlMeta,o);}catch(e){}id=LT_MKT[sym];}
+  if(id==null)throw new Error('no market');
+  var B={'1m':60000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'4h':14400000,'12h':43200000,'1d':86400000,'1w':604800000};
+  var M={'3m':['1m',3],'2h':['1h',2],'8h':['4h',2],'3d':['1d',3],'1M':['1d',30]};
+  var base=M[tf]?M[tf][0]:tf,fac=M[tf]?M[tf][1]:1,biv=B[base];
+  if(!biv)throw new Error('timeframe');
+  var cb=Math.min(5000,Math.ceil((end-start)/biv)+5);
+  var get=async function(a,b){var r=await fetch(LT_API+'/api/v1/candlesticks?market_id='+id+'&resolution='+base+'&start_timestamp='+Math.floor(a)+'&end_timestamp='+Math.floor(b)+'&count_back='+cb);if(!r.ok)throw new Error('http '+r.status);var j=await r.json();return j.candlesticks||[];};
+  var raw=await get(start,end);
+  if(!raw.length)raw=await get(start/1000,end/1000);
+  var rows=raw.map(function(c){var t=+c.timestamp;if(t<1e11)t*=1000;return {t:t,o:+c.open,h:+c.high,l:+c.low,c:+c.close,v:+c.volume0||0};}).filter(function(c){return isFinite(c.o)&&isFinite(c.c)&&c.t>0;}).sort(function(a,b){return a.t-b.t;});
+  if(fac>1){var iv=biv*fac,out=[],cur=null;rows.forEach(function(c){var k=Math.floor(c.t/iv)*iv;if(!cur||cur.t!==k){cur={t:k,o:c.o,h:c.h,l:c.l,c:c.c,v:c.v};out.push(cur);}else{cur.h=Math.max(cur.h,c.h);cur.l=Math.min(cur.l,c.l);cur.c=c.c;cur.v+=c.v;}});rows=out;}
+  return rows;
+}
 async function icFetch(coin,tf,start,end){
+  if(String(coin).indexOf('lt:')===0)return icFetchLt(coin,tf,start,end);
   var r=await fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:coin,interval:tf,startTime:start,endTime:end}})});
   if(!r.ok)throw new Error('http '+r.status);
   var j=await r.json();
@@ -3673,9 +3709,9 @@ document.addEventListener('keydown',function(e){if(!ic||!document.body.contains(
 function icImg(cb){var me=ic;if(!me)return;var h=me.hover,sl=me.sel;me.hover=null;me.sel=-1;icDraw();
   var out;try{var T=icTheme(),dk=!T.bgLight&&(me.root.classList.contains('ic-dark')||!!T.bg2||/^#[0-7]/i.test(T.bg)),D=me.dpr||1,bh=Math.round(34*D),cv=me.cv;out=document.createElement('canvas');out.width=cv.width;out.height=cv.height+bh;var o=out.getContext('2d');
     o.fillStyle=T.bg;o.fillRect(0,0,out.width,out.height);
-    var sym=String(me.coin).toUpperCase(),tfl=String(me.tf).toUpperCase().replace(/^(\d+)([MHDW])$/,function(m,n,u){return n+(u==='M'?'m':u.toLowerCase());});
+    var sym=wlDisp(me.coin).toUpperCase(),tfl=String(me.tf).toUpperCase().replace(/^(\d+)([MHDW])$/,function(m,n,u){return n+(u==='M'?'m':u.toLowerCase());});
     o.textBaseline='middle';o.fillStyle=dk?'#e6edf3':'#131722';o.font='700 '+Math.round(15*D)+'px Inter,system-ui,sans-serif';o.fillText(sym,Math.round(12*D),bh/2);
-    var w=o.measureText(sym).width;o.font='600 '+Math.round(14*D)+'px Inter,system-ui,sans-serif';o.fillStyle=dk?'#8b98a5':'#5b6b7a';o.fillText('\u00b7  '+me.tf+'  \u00b7  Hyperliquid',Math.round(12*D)+w+Math.round(8*D),bh/2);
+    var w=o.measureText(sym).width;o.font='600 '+Math.round(14*D)+'px Inter,system-ui,sans-serif';o.fillStyle=dk?'#8b98a5':'#5b6b7a';o.fillText('\u00b7  '+me.tf+'  \u00b7  '+(String(me.coin).indexOf('lt:')===0?'Lighter':'Hyperliquid'),Math.round(12*D)+w+Math.round(8*D),bh/2);
     o.textAlign='right';o.font='600 '+Math.round(12*D)+'px Inter,system-ui,sans-serif';o.fillText('iTrackTrades',out.width-Math.round(12*D),bh/2);o.textAlign='left';
     o.drawImage(cv,0,bh);}catch(e){out=me.cv;}
   out.toBlob(function(b){me.hover=h;me.sel=sl;icDraw();cb(b);},'image/png');}
@@ -3853,7 +3889,7 @@ function wlRenderChart(){
   wlChartKey=key;icUnmount();box.innerHTML='';
   if(!wlSel){box.innerHTML='<div class="wl-empty">Pick a pair to see its chart.</div>';return;}
   if(eng==='itt'){wlFit();icMount(box,wlSel,dark);return;}
-  if(!sym){box.innerHTML='<div class="wl-empty">There is no chart for this market here yet. Use Trade on Hyperliquid to open it.</div>';return;}
+  if(!sym){box.innerHTML='<div class="wl-empty">There is no chart for this market here yet. Use the Trade button to open it on the exchange.</div>';return;}
   var wrap=document.createElement('div');wrap.className='tradingview-widget-container';wrap.style.cssText='height:100%;width:100%';
   var inner=document.createElement('div');inner.className='tradingview-widget-container__widget';inner.style.cssText='height:100%;width:100%';wrap.appendChild(inner);
   var sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';sc.async=true;
@@ -3962,12 +3998,12 @@ function tdOpenPnl(){return tdPos.rows.reduce(function(s,r){return s+(r.up||0);}
 function tdRenderPos(){
   var el=document.getElementById('td-pos');if(!el)return;
   var head='<div class="td-h"><h2>Open positions</h2>'+(tdPos.rows.length?'<span class="td-sub">Open P&amp;L <b class="'+pnlClass(tdOpenPnl())+'">'+pnlStr(tdOpenPnl())+'</b></span>':'')+'</div>';
-  if(!hlWallets||!hlWallets.length){el.innerHTML=head+'<p class="td-empty">Add your public Hyperliquid address in Settings to see live positions here.</p>';return;}
+  if(!hlWallets||!hlWallets.length){el.innerHTML=head+'<p class="td-empty">Add your public Hyperliquid or Lighter address in Settings to see live positions here.</p>';return;}
   if(!tdPos.at){el.innerHTML=head+'<p class="td-empty">'+(tdPos.err?'Positions unavailable right now. Retrying.':'Loading positions…')+'</p>';return;}
   if(!tdPos.rows.length){el.innerHTML=head+'<p class="td-empty">No open positions. Flat is a position too.</p>';return;}
   el.innerHTML=head+'<div class="td-rows">'+tdPos.rows.map(function(r){
     var rTxt=r.r==null?'<span class="td-mut">No stop set</span>':'<b class="'+pnlClass(r.r)+'">'+(r.r>=0?'+':'')+r.r.toFixed(2)+'R</b>';
-    return '<button type="button" class="td-row" onclick="ittOpenChart(\''+tdE(r.coin)+'\')">'
+    return '<button type="button" class="td-row" onclick="ittOpenChart(\''+tdE(r.ch||r.coin)+'\')">'
       +'<span class="td-sym">'+tdE(r.coin)+'<i class="td-side '+(r.long?'l':'s')+'">'+(r.long?'Long':'Short')+'</i></span>'
       +'<span class="td-meta">'+fmtSize(r.sz)+' @ '+tdFmtPx(r.en)+(r.sl!=null?' · SL '+tdFmtPx(r.sl):'')+(r.tp!=null?' · TP '+tdFmtPx(r.tp):'')+'</span>'
       +'<span class="td-num"><b class="'+pnlClass(r.up)+'">'+pnlStr(r.up)+'</b>'+rTxt+'</span></button>';
@@ -4019,7 +4055,7 @@ function tdRenderLevels(){
     var dist=function(p){if(!isFinite(px)||!px)return '';var v=(p-px)/px*100;return (v>=0?'+':'')+v.toFixed(2)+'%';};
     var lvTxt=!lv.length?'<span class="td-mut">No levels drawn</span>':(up!==null?'<span class="td-lv up">▲ '+tdFmtPx(up)+' <small>'+dist(up)+'</small></span>':'')+(dn!==null?'<span class="td-lv dn">▼ '+tdFmtPx(dn)+' <small>'+dist(dn)+'</small></span>':'');
     var ch=wlChg(n);
-    return '<button type="button" class="td-row" onclick="ittOpenChart(\''+tdE(n)+'\')"><span class="td-sym">'+tdE(n)+'</span><span class="td-meta">'+lvTxt+'</span><span class="td-num"><b>'+tdFmtPx(px)+'</b>'+(ch==null?'':'<small class="'+(ch>=0?'green':'red')+'">'+(ch>=0?'+':'')+ch.toFixed(2)+'%</small>')+'</span></button>';
+    return '<button type="button" class="td-row" onclick="ittOpenChart(\''+tdE(n)+'\')"><span class="td-sym">'+tdE(wlDisp(n))+'</span><span class="td-meta">'+lvTxt+'</span><span class="td-num"><b>'+tdFmtPx(px)+'</b>'+(ch==null?'':'<small class="'+(ch>=0?'green':'red')+'">'+(ch>=0?'+':'')+ch.toFixed(2)+'%</small>')+'</span></button>';
   }).join('')+'</div>';
 }
 /* 5. yesterday + pending reviews */
@@ -4095,7 +4131,7 @@ function ittOpenTradeChart(dk,idx){
   var t=((data[dk]||{}).trades||[])[idx];if(!t||!t.pair)return;
   try{closeDetailDirect();}catch(e){}try{closeModalDirect();}catch(e){}
   var day=new Date(dk+'T00:00:00').getTime(),t0=+t.entry_time||day,t1=+t.exit_time||(t.entry_time?t0:day+86400000);
-  ittOpenChart(t.pair,t0,t1);
+  ittOpenChart((t.source==='lighter'&&String(t.pair).indexOf(':')<0?'lt:':'')+t.pair,t0,t1);
 }
 function icApplyTarget(me){
   var T=ittChartTarget;if(!T||!me||T.coin!==me.coin||!me.candles.length)return;ittChartTarget=null;
@@ -4159,8 +4195,8 @@ function onbShow(step){
   var html='';
   if(step===1){
     html='<div class="onb-eyebrow">Step 1 · Connect</div><h2 id="onb-h">See your own trading, analyzed.</h2>'
-      +'<p class="onb-p">Paste the public address you trade with on Hyperliquid. Your trade history syncs in automatically, with fees and funding.</p>'
-      +'<label class="onb-lbl" for="onb-addr">Public Hyperliquid address</label><input id="onb-addr" class="onb-in" placeholder="0x…" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">'
+      +'<p class="onb-p">Paste the public address you trade with on Hyperliquid or Lighter. Your trade history syncs in automatically.</p>'
+      +'<label class="onb-lbl" for="onb-addr">Public wallet address</label><input id="onb-addr" class="onb-in" placeholder="0x…" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">'
       +'<p class="onb-err" id="onb-err" role="alert"></p>'
       +'<ul class="onb-safe"><li>Read-only. No private keys, no wallet connection, no signing.</li><li><b>Your 14-day free trial starts when your first trade is added.</b> No card needed, nothing is billed automatically.</li></ul>'
       +'<button type="button" class="onb-btn" id="onb-go" onclick="onbConnect()">Connect and sync</button>'
@@ -4892,11 +4928,11 @@ let pbEditing=-1;
 let tourPhase=null,tourI=0,tourLastStep='';
 const TOUR_STEPS=[
   {sel:'#nav-today',t:'Today',b:'Open positions, your risk for the day, your plan and trades waiting for review.'},
-  {sel:'#nav-watchlist',t:'Chart',b:'Live Hyperliquid charts with your drawings, levels and open positions.'},
+  {sel:'#nav-watchlist',t:'Chart',b:'Live Hyperliquid and Lighter charts with your drawings, levels and open positions.'},
   {sel:'#nav-calendar',t:'Journal',b:'Every day at a glance, with weekly totals. Click a day to see or add trades.'},
   {sel:'#nav-quarterly',t:'Performance and Playbook',b:'Win rate and P&L for any period. Switch to Playbook at the top to see your setups with their own stats.'},
-  {sel:'#top-settings',t:'Settings',b:'Add your Hyperliquid wallet address here. With more than one wallet, tap the star to choose which one sets your balance. You can also set up to 5 quick links.'},
-  {sel:'#hl-top-sync-btn',t:'Sync',b:'Pulls your latest trades from Hyperliquid once your wallet is added.'},
+  {sel:'#top-settings',t:'Settings',b:'Add your Hyperliquid or Lighter wallet address here. With more than one wallet, tap the star to choose which one sets your balance. You can also set up to 5 quick links.'},
+  {sel:'#hl-top-sync-btn',t:'Sync',b:'Pulls your latest trades from Hyperliquid and Lighter once your wallet is added.'},
   {sel:'.header-stats',t:'Your month',b:'Trades, win rate, P&L and balance for the month you are viewing. Tap your balance to hide or show it.'}
 ];
 function tourEls(){return {block:document.getElementById('tour-block'),spot:document.getElementById('tour-spot'),card:document.getElementById('tour-card')};}
@@ -5403,7 +5439,7 @@ function renderBalSettings(){
   if(!a||!b)return;
   a.classList.toggle('on',balMode==='live');b.classList.toggle('on',balMode==='closed');
   a.setAttribute('aria-pressed',balMode==='live');b.setAttribute('aria-pressed',balMode==='closed');
-  if(m)m.textContent=balMode==='live'?'Live: matches your Hyperliquid account value, including open trades. Your open P&L shows under the balance.':'Closed trades only: open trades are left out. The balance changes when a trade closes.';
+  if(m)m.textContent=balMode==='live'?'Live: matches your exchange account value, including open trades. Your open P&L shows under the balance.':'Closed trades only: open trades are left out. The balance changes when a trade closes.';
 }
 function balSetMode(m){
   balMode=m==='closed'?'closed':'live';
@@ -7148,7 +7184,7 @@ async function persistHlWallets(){
 }
 
 async function addHlWallet(){
-  const input=await uiPrompt('Paste your Hyperliquid wallet address. It starts with 0x.','',{title:'Add wallet',ok:'Add',placeholder:'0x…'});
+  const input=await uiPrompt('Paste your Hyperliquid or Lighter wallet address. It starts with 0x.','',{title:'Add wallet',ok:'Add',placeholder:'0x…'});
   if(input===null)return;
   const v=input.trim();
   if(!v)return;
@@ -8202,7 +8238,7 @@ async function ltSnapshot(wallet,force){
       pos.push({coin:String(p.symbol||('M'+p.market_id)).replace(/[-\/ ]?(USDC|PERP)$/i,''),long:long,sz:Math.abs(sz),en:parseFloat(p.avg_entry_price)||0,up:up,sl:null,tp:null,r:null});
     });
   }
-  const v={total:total,unrealized:unrealized,pos:pos};ltSnapCache[wallet]={t:Date.now(),v:v};return v;
+  pos.forEach(function(q){q.ch='lt:'+q.coin;});const v={total:total,unrealized:unrealized,pos:pos};ltSnapCache[wallet]={t:Date.now(),v:v};return v;
 }
 async function ltSnapshotWallets(wallets){
   let total=0,unrealized=0,got=false;
@@ -8578,12 +8614,12 @@ window.wlFav=function(n){var i=wlPairs.indexOf(n);if(i>-1){wlPairs.splice(i,1);}
 function names(){var all=(wlAll&&wlAll.length?wlAll.slice():Object.keys(wlMeta));wlPairs.forEach(function(n){if(all.indexOf(n)<0)all.push(n);});return all;}
 function rows(){
   var L=dd.querySelector('.wl-ddl'),ql=q.toLowerCase(),list;
-  if(tab==='fav')list=wlPairs.slice();else{list=names();if(tab==='perps')list=list.filter(function(n){return n.indexOf(':')<0;});if(tab==='hip3')list=list.filter(function(n){return n.indexOf(':')>0;});
+  if(tab==='fav')list=wlPairs.slice();else{list=names();if(tab==='perps')list=list.filter(function(n){return n.indexOf(':')<0;});if(tab==='hip3')list=list.filter(function(n){return n.indexOf(':')>0&&n.indexOf('lt:')!==0;});if(tab==='lt')list=list.filter(function(n){return n.indexOf('lt:')===0;});
     list.sort(function(a,b){return((wlMeta[b]&&wlMeta[b].vol)||0)-((wlMeta[a]&&wlMeta[a].vol)||0);});}
   if(ql)list=list.filter(function(n){return n.toLowerCase().indexOf(ql)>-1;});
   if(!list.length){L.innerHTML='<div class="wl-ddmt">'+(tab==='fav'&&!ql?'No favorites yet. Tap the star on any market to add it here.':'No markets found.')+'</div>';return;}
   L.innerHTML=list.map(function(n){var m=wlMeta[n]||{},c=wlChg(n),fav=wlPairs.indexOf(n)>-1,p=n.indexOf(':')>0?n.split(':'):null;
-    return '<div class="wl-ddr'+(n===wlSel?' sel':'')+'" role="option" data-n="'+esc(n)+'"><button type="button" class="wl-star'+(fav?' on':'')+'" data-fv="'+esc(n)+'" aria-label="'+(fav?'Remove from favorites':'Add to favorites')+'">'+WL_STAR+'</button><span><b>'+esc(p?p[1]:n)+'</b>'+(p?'<span class="tag">'+esc(p[0])+'</span>':'')+'</span><span>'+(m.px?wlFmt(m.px):'—')+'</span><span class="'+(c===null?'':c>=0?'u':'d')+'">'+(c===null?'—':(c>=0?'+':'')+c.toFixed(2)+'%')+'</span><span class="x">'+(isFinite(m.fund)?(m.fund*800).toFixed(4)+'%':'—')+'</span><span class="x">'+cpt(m.vol)+'</span><span class="x">'+cpt(m.oi)+'</span></div>';}).join('');
+    return '<div class="wl-ddr'+(n===wlSel?' sel':'')+'" role="option" data-n="'+esc(n)+'"><button type="button" class="wl-star'+(fav?' on':'')+'" data-fv="'+esc(n)+'" aria-label="'+(fav?'Remove from favorites':'Add to favorites')+'">'+WL_STAR+'</button><span><b>'+esc(p?p[1]:n)+'</b>'+(p?'<span class="tag">'+esc(p[0]==='lt'?'Lighter':p[0])+'</span>':'')+'</span><span>'+(m.px?wlFmt(m.px):'—')+'</span><span class="'+(c===null?'':c>=0?'u':'d')+'">'+(c===null?'—':(c>=0?'+':'')+c.toFixed(2)+'%')+'</span><span class="x">'+(isFinite(m.fund)?(m.fund*800).toFixed(4)+'%':'—')+'</span><span class="x">'+cpt(m.vol)+'</span><span class="x">'+cpt(m.oi)+'</span></div>';}).join('');
 }
 function close(){if(!dd)return;dd.back.remove();dd.remove();dd=null;document.removeEventListener('keydown',key,true);}
 function key(e){if(e.key==='Escape'){e.stopPropagation();close();}}
@@ -8593,7 +8629,7 @@ function open(){
   dd=document.createElement('div');dd.className='wl-dd';dd.setAttribute('role','dialog');dd.setAttribute('aria-label','Markets');dd.back=b;
   tab=wlPairs.length?'fav':'all';q='';
   dd.innerHTML='<div class="wl-ddq"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="wl-ddi" placeholder="Search" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Search markets"></div>'
-   +'<div class="wl-ddt" role="tablist"><button type="button" data-t="fav">Favorites</button><button type="button" data-t="all">All</button><button type="button" data-t="perps">Perps</button><button type="button" data-t="hip3">HIP-3</button></div>'
+   +'<div class="wl-ddt" role="tablist"><button type="button" data-t="fav">Favorites</button><button type="button" data-t="all">All</button><button type="button" data-t="perps">Perps</button><button type="button" data-t="hip3">HIP-3</button><button type="button" data-t="lt">Lighter</button></div>'
    +'<div class="wl-ddh"><span></span><span>Market</span><span>Last Price</span><span>24h Change</span><span class="x">8h Funding</span><span class="x">Volume</span><span class="x">Open Interest</span></div><div class="wl-ddl" role="listbox"></div><div class="wl-ddf">Tap a market to open its chart. Tap the star to favorite it.</div>';
   document.body.appendChild(b);document.body.appendChild(dd);
   function tabs(){dd.querySelectorAll('.wl-ddt button').forEach(function(x){x.classList.toggle('on',x.dataset.t===tab);});}
