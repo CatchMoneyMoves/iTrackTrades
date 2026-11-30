@@ -7641,7 +7641,7 @@ async function syncHyperliquid(opts){
     fills=dedupeHyperliquidFills(fills);
     hlAcctFresh=false;
     try{
-      const acct=await fetchHyperliquidAccount(hlWallets.slice(0,1)); // balance follows the starred (first) wallet
+      const acct=await fetchHyperliquidAccount(hlWallets.slice());
       if(acct){hlAccount=acct;hlAcctFresh=true;safeSetItem('tj2_hl_account',JSON.stringify(acct));}
     }catch(err){console.warn('HL account snapshot failed:',err);}
     const HL_HISTORY_FLOOR_MS=new Date('2026-05-15T00:00:00').getTime();
