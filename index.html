@@ -7627,13 +7627,11 @@ async function syncHyperliquid(opts){
     // collide when deduped below. Open positions are keyed by coin — if two
     // wallets hold the same coin, sizes are summed so the grouper still sees
     // a live position for that coin.
-    for(const wallet of hlWallets){
-      for(const dex of HL_DEXES){
+    await Promise.all(hlWallets.flatMap(wallet=>HL_DEXES.map(async dex=>{
         try{
           const wk=wallet.toLowerCase();
-          const dexFills=await fetchHyperliquidFills(wallet,dex);
+          const [dexFills,dexPositions]=await Promise.all([fetchHyperliquidFills(wallet,dex),fetchHyperliquidState(wallet,dex)]);
           fills=fills.concat(dexFills.map(f=>Object.assign({},f,{_w:wk})));
-          const dexPositions=await fetchHyperliquidState(wallet,dex);
           // Positions are kept per wallet so two wallets on the same coin never mix.
           for(const coin in dexPositions){
             const k=wk+'|'+coin;
@@ -7642,8 +7640,7 @@ async function syncHyperliquid(opts){
         }catch(err){
           console.warn(`HL fetch failed for wallet=${wallet.slice(0,6)}… dex='${dex||'main'}':`,err);
         }
-      }
-    }
+    })));
     hlInTrade=Object.keys(openPositions).some(k=>Math.abs(openPositions[k])>1e-9);
     fills=dedupeHyperliquidFills(fills);
     hlAcctFresh=false;
@@ -8237,14 +8234,12 @@ async function syncLighter(opts){
   ltSyncing=true;
   try{
     const groups=[];
-    for(const wallet of hlWallets){
+    await Promise.all(hlWallets.map(async wallet=>{
       const idxs=ltIdxCache[wallet]&&ltIdxCache[wallet].length?ltIdxCache[wallet]:await ltAccountIndexes(wallet);
       if(idxs.length)ltIdxCache[wallet]=idxs;
-      for(const acct of idxs){
-        const rows=await ltFetchTrades(acct);
-        groups.push(...ltGroup(ltNormalize(rows,acct)));
-      }
-    }
+      const per=await Promise.all(idxs.map(async acct=>ltGroup(ltNormalize(await ltFetchTrades(acct),acct))));
+      per.forEach(g=>groups.push(...g));
+    }));
     const r=await ltApply(groups,Date.now()-LT_ACTION_LOOKBACK_MS);
     if(r.created||r.updated){
       saveData();
@@ -8285,7 +8280,7 @@ async function ltSnapshot(wallet,force){
 }
 async function ltSnapshotWallets(wallets){
   let total=0,unrealized=0,got=false;
-  for(const w of wallets){const s=await ltSnapshot(w);if(s){got=true;total+=s.total;unrealized+=s.unrealized;}}
+  (await Promise.all(wallets.map(w=>ltSnapshot(w)))).forEach(s=>{if(s){got=true;total+=s.total;unrealized+=s.unrealized;}});
   return got?{total:total,unrealized:unrealized}:null;
 }
 (function(){
@@ -8309,7 +8304,7 @@ async function ltSnapshotWallets(wallets){
 })();
 
 // Every Hyperliquid sync (button, auto, onboarding) also pulls Lighter.
-(function(){const orig=syncHyperliquid;syncHyperliquid=async function(opts){await orig(opts);try{await syncLighter(opts);}catch(e){console.warn('lighter',e);}try{if(hlAccount){hlAnchorBalance(true);cloudSaveSettings();updateStats();}}catch(e){}try{ittRefreshFloat();}catch(e){}};})();
+(function(){const orig=syncHyperliquid;syncHyperliquid=async function(opts){await Promise.all([orig(opts),(async()=>{try{await syncLighter(opts);}catch(e){console.warn('lighter',e);}})()]);try{if(hlAccount){hlAnchorBalance(true);cloudSaveSettings();updateStats();}}catch(e){}try{ittRefreshFloat();}catch(e){}};})();
 
 const AS_RPC='https://tapi.asterdex.com/info';
 const AS_LOOKBACK_DAYS=56;
@@ -8326,14 +8321,14 @@ async function asRpc(method,params){
 function asCoin(sym){return String(sym||'').replace(/[-_\/ ]?(USDT|USDC|USD1|USD|PERP)$/i,'');}
 async function asFetchFills(addr){
   const now=Date.now(),D=864e5,out=[];
-  for(let k=0;k<Math.ceil(AS_LOOKBACK_DAYS/7);k++){
+  await Promise.all(Array.from({length:Math.ceil(AS_LOOKBACK_DAYS/7)},async(_,k)=>{
     const to=now-k*7*D,from=to-7*D+1;
     const res=await asRpc('aster_userFills',[addr,null,from,to,'latest']);
     const rows=(res&&res.fills)||[];
     rows.forEach(f=>out.push(f));
     if(rows.length>=1000)console.warn('Aster fills window hit the 1000 record cap',k);
     window.__asLast={privacy:res&&res.accountPrivacy,n:rows.length};
-  }
+  }));
   return out;
 }
 function asNormalize(rows,addr){
@@ -8370,7 +8365,7 @@ async function asSnapshot(addr,force){
 }
 async function asSnapshotWallets(wallets){
   let total=0,unrealized=0,got=false;
-  for(const w of wallets){const s=await asSnapshot(w);if(s&&(s.total||s.pos.length)){got=true;total+=s.total;unrealized+=s.unrealized;}}
+  (await Promise.all(wallets.map(w=>asSnapshot(w).catch(()=>null)))).forEach(s=>{if(s&&(s.total||s.pos.length)){got=true;total+=s.total;unrealized+=s.unrealized;}});
   return got?{total:total,unrealized:unrealized}:null;
 }
 async function asApply(groups,cutoff){
@@ -8468,7 +8463,7 @@ async function syncAster(opts){
     }catch(e){console.warn('aster positions',e);}
   };
   const o3=syncHyperliquid;
-  syncHyperliquid=async function(opts){await o3(opts);try{await syncAster(opts);}catch(e){console.warn('aster',e);}try{if(hlAccount){hlAnchorBalance(true);cloudSaveSettings();updateStats();}}catch(e){}try{ittRefreshFloat();}catch(e){}};
+  syncHyperliquid=async function(opts){await Promise.all([o3(opts),(async()=>{try{await syncAster(opts);}catch(e){console.warn('aster',e);}})()]);try{if(hlAccount){hlAnchorBalance(true);cloudSaveSettings();updateStats();}}catch(e){}try{ittRefreshFloat();}catch(e){}};
 })();
 
 var ittFloat=null,ittFloatBusy=false;
