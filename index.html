@@ -974,7 +974,6 @@ body.dark .wl-engbtn{border-color:#2a3540;color:#d4dde5}
 @media(max-width:768px){
 body:has(#page-watchlist.active) .pnl-filter-wrap{display:none !important}
 #page-watchlist .wl-grid>.wl-side{display:none !important}
-#page-watchlist .ic-tfwrap{order:3;flex:1 1 100%}
 #top-actions #wl-browse{display:none}
 #top-actions #wl-browse span{display:none}
 @media(max-width:768px){body:has(#page-watchlist.active) #top-actions #wl-browse{background:rgba(127,140,155,.1);border:1px solid rgba(127,140,155,.3);color:inherit}}
@@ -1738,6 +1737,40 @@ body.dark #page-today,body.dark .rv-back{--td-card:#0b1015;--td-line:rgba(255,25
 /* quick links optional */
 body.no-ql #top-links,body.no-ql #ql-toggle,body.no-ql #linkbar{display:none !important}
 </style>
+<style id="itt-chartlayout">
+.hs-float{display:none}
+#top-hl{display:none}
+body:has(#page-watchlist.active) #sync-indicator{display:none !important}
+@media(max-width:768px){
+/* top bar on the chart screen: balance + floating P&L, Hyperliquid link, quick links */
+body:has(#page-watchlist.active) .topbar{flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px}
+body:has(#page-watchlist.active) .topbar .topbar-left{display:contents}
+body:has(#page-watchlist.active) .topbar .brand,
+body:has(#page-watchlist.active) .topbar #top-actions,
+body:has(#page-watchlist.active) .topbar .privacy-toggle,
+body:has(#page-watchlist.active) .topbar .pnl-filter-wrap{display:none !important}
+body:has(#page-watchlist.active) .topbar .header-stats{order:1;flex:0 0 auto;gap:0;min-width:0}
+body:has(#page-watchlist.active) .topbar .header-stats .hstat:not(:has(#hs-balance)){display:none}
+body:has(#page-watchlist.active) .topbar .hs-float.on{display:block;font-size:.6rem;font-weight:700;line-height:1.2;margin-top:1px;white-space:nowrap}
+body:has(#page-watchlist.active) .topbar .hs-open{display:none}
+body:has(#page-watchlist.active) .topbar #top-hl{order:2;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 13px;border-radius:10px;border:1px solid #0077c0;background:#0077c0;color:#fff;font-size:.8rem;font-weight:700;text-decoration:none;white-space:nowrap;flex:0 0 auto}
+body:has(#page-watchlist.active) .topbar .ql-toggle{order:3;margin-left:auto}
+body:has(#page-watchlist.active) .topbar .top-links{order:10;flex:1 1 100%}
+/* chart header row: timeframes left; Indicators, Lock, Full screen at the top right */
+#page-watchlist .ic-top{flex-wrap:nowrap;gap:6px;padding:6px 8px}
+#page-watchlist .ic-top .ic-tfwrap{order:1;flex:1 1 auto;min-width:0}
+#page-watchlist .ic-top>.ic-indbtn{order:2;margin-left:auto;flex:0 0 auto;width:36px;height:36px;border:1px solid rgba(127,140,155,.4);border-radius:10px;opacity:1}
+#page-watchlist .ic-top>.ic-wlbtns{order:3;flex:0 0 auto}
+#page-watchlist .ic-top>.ic-wlbtns .ic-tradebtn,#page-watchlist .ic-top>.ic-wlbtns .ic-pickbtn{display:none !important}
+/* bottom right: Settings over Invert in one dark group */
+#page-watchlist .ic-axb{flex-direction:column;gap:0;background:#1b2027;border:1px solid #39424d;border-radius:12px;overflow:hidden;right:8px;bottom:30px}
+#page-watchlist .ic-axb .ic-setbtn{order:0 !important;margin:0;width:40px;height:40px;border:0;border-radius:0;background:transparent;color:#d6dde4;opacity:1;flex:0 0 auto}
+#page-watchlist .ic-axb .ic-inv{order:1;width:40px;height:40px;min-width:40px;padding:0;border:0;border-top:1px solid #39424d;border-radius:0;background:transparent;color:#d6dde4}
+#page-watchlist .ic-axb .ic-inv.on{background:#0077c0;color:#fff}
+#page-watchlist .ic-stage>.ic-auto{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);z-index:4}
+#page-watchlist .ic-stage>.ic-auto[hidden]{display:none}
+}
+</style>
 <style id="itt-ohlc">
 .ic-stage .ic-ohlc{position:absolute;top:6px;left:8px;right:56px;z-index:3;pointer-events:none;flex:none;font-size:.78rem;line-height:1.3}
 @media(max-width:768px){.ic-stage .ic-ohlc{font-size:.68rem;left:6px}.ic-stage .ic-ohlc span{margin-left:4px}}
@@ -2056,9 +2089,10 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
           <div class="pnl-filter-option" onclick="setPnlFilter('all',this)">Total P&L</div>
         </div>
       </div>
-      <div class="hstat" onclick="balanceClick()" style="cursor:pointer" title="Tap to hide or show your balance"><div class="hstat-val" id="hs-balance">$0</div><div class="hstat-lbl" id="hs-bal-lbl">Balance</div></div>
+      <div class="hstat" onclick="balanceClick()" style="cursor:pointer" title="Tap to hide or show your balance"><div class="hstat-val" id="hs-balance">$0</div><div class="hstat-lbl" id="hs-bal-lbl">Balance</div><div class="hs-float" id="hs-float"></div></div>
       <button class="privacy-toggle" id="privacy-toggle" onclick="togglePrivacy()" title="Toggle $ / % mode (Ctrl+H)">$</button>
     </div>
+    <a id="top-hl" class="ic-tradebtn" target="_blank" rel="noopener noreferrer" href="https://app.hyperliquid.xyz/trade/">Hyperliquid ↗</a>
     <div class="top-actions" id="top-actions">
         <button type="button" class="dock-sync" id="hl-top-sync-btn" onclick="syncHyperliquid()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg><span>Sync</span><small id="hl-top-last-sync">Sync</small></button>
         <button type="button" class="top-ic" id="top-settings" aria-label="Settings" title="Settings" onclick="showPage('settings',null)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
@@ -3148,7 +3182,7 @@ function wlTvSymbol(n){
   return'BYBIT:'+n+'USDT.P';
 }
 function wlQlInline(){try{return window.matchMedia('(min-width:521px) and (max-width:1100px)').matches;}catch(e){return false;}}
-function wlRenderHead(){
+function wlRenderHead(){try{wlTradeSync();}catch(e){}
   var h=document.getElementById('wl-phead');if(!h)return;try{wlPlaceHead();}catch(e){}
   var lk0=document.getElementById('top-links'),tg0=document.getElementById('ql-toggle'),held=false;
   if(lk0&&h.contains(lk0)){document.body.appendChild(lk0);if(tg0&&h.contains(tg0))document.body.appendChild(tg0);held=true;}
@@ -3837,6 +3871,7 @@ function icWire(){
   var invb=root.querySelector('.ic-inv');invb.setAttribute('aria-pressed',ic.inv?'true':'false');invb.classList.toggle('on',!!ic.inv);
   invb.addEventListener('click',function(){if(ic!==me)return;ic.inv=!ic.inv;ic.manual=false;icAutoBtn();var c=icCandleCols();c.inv=ic.inv;icSetCandleCols(c);invb.setAttribute('aria-pressed',ic.inv?'true':'false');invb.classList.toggle('on',ic.inv);icRender();});
   var wb=root.querySelector('.ic-wlbtns');if(wb){if(!root.closest('#page-watchlist'))wb.remove();else wb.addEventListener('click',function(e){var bt=e.target.closest('button');if(!bt)return;if(bt.classList.contains('ic-pickbtn')){var x=document.getElementById('wl-browse');if(x)x.click();}else if(bt.classList.contains('ic-lockbtn')){wlToggleLock();}else if(typeof wlSetFull==='function')wlSetFull(!wlIsFull());});wlPlaceBtns(wb,root);wlSyncLockBtn();}
+  icPlaceSet(root);
   var setp=root.querySelector('.ic-set');
   root.querySelector('.ic-setbtn').addEventListener('click',function(){if(ic!==me)return;setp.hidden=!setp.hidden;if(!setp.hidden)icSetRender();});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!setp.hidden){setp.hidden=true;}});
@@ -3967,8 +4002,10 @@ function wlRenderChart(){
 }
 function wlPlaceBrowse(){var b=document.getElementById('wl-browse'),ta=document.getElementById('top-actions'),sd=document.querySelector('#page-watchlist .wl-side');if(!b||!ta||!sd)return;var mq=window.matchMedia?matchMedia('(max-width:768px)'):null;function put(){if(mq&&mq.matches){if(b.parentNode!==ta)ta.insertBefore(b,ta.firstChild);}else if(b.parentNode!==sd)sd.insertBefore(b,sd.firstChild);}put();if(mq&&mq.addEventListener)mq.addEventListener('change',put);}
 function wlPlaceBtns(wb,root){var mq=window.matchMedia?matchMedia('(max-width:768px)'):null;function put(){if(!wb.isConnected)return;var tp=root.querySelector('.ic-top');if(mq&&mq.matches&&tp){if(wb.parentNode!==tp)tp.appendChild(wb);}else if(wb.parentNode!==root)root.appendChild(wb);}put();if(mq&&mq.addEventListener)mq.addEventListener('change',put);}
+function icPlaceSet(root){var mq=window.matchMedia?matchMedia('(max-width:768px)'):null;function put(){var sb=root.querySelector('.ic-setbtn'),ax=root.querySelector('.ic-axb'),tp=root.querySelector('.ic-top'),st=root.querySelector('.ic-stage'),au=root.querySelector('.ic-auto');if(!sb||!ax||!tp||!st)return;var m=mq&&mq.matches&&!!root.closest('#page-watchlist');if(m){if(sb.parentNode!==ax)ax.insertBefore(sb,ax.firstChild);if(au&&au.parentNode!==st)st.appendChild(au);}else{if(sb.parentNode!==tp)tp.appendChild(sb);if(au&&au.parentNode!==ax)ax.appendChild(au);}}put();if(mq&&mq.addEventListener)mq.addEventListener('change',put);}
 function wlTradeSync(){var lt=String(wlSel).indexOf('lt:')===0,u=lt?'https://app.lighter.xyz/trade/'+encodeURIComponent(wlDisp(wlSel)):'https://app.hyperliquid.xyz/trade/'+encodeURIComponent(wlSel),n=lt?'Lighter':'Hyperliquid';document.querySelectorAll('.ic-tradebtn').forEach(function(a){a.href=u;a.title='Open this pair on '+n;a.textContent=n+' ↗';});}
 try{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wlPlaceBrowse);else wlPlaceBrowse();}catch(e){}
+try{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){try{wlTradeSync();}catch(e){}});else wlTradeSync();}catch(e){}
 function wlSelect(n){wlSel=n;try{wlTradeSync();}catch(e){}wlRenderList();wlRenderHead();wlRenderChart();}
 function wlAddPair(raw){
   var v=(raw||'').trim();if(!v){return;}
@@ -7129,8 +7166,9 @@ function updateStats(){
     const balLbl=document.getElementById('hs-bal-lbl');
     if(balLbl){
       let up=(typeof ittFloat==='number')?ittFloat:(hlAccount?parseFloat(hlAccount.unrealized)||0:0);
+      {const fl=document.getElementById('hs-float'),sh=balMode==='live'&&Math.abs(up)>=0.01&&!privacyMode&&!balHidden;if(fl){fl.classList.toggle('on',sh);if(sh){fl.textContent=(up>=0?'+':'-')+'$'+Math.abs(up).toFixed(2)+' open';fl.style.color=up>=0?(isDark?'#4ade80':'#047857'):(isDark?'#f87171':'#b91c1c');}}}
       if(balMode==='live'&&Math.abs(up)>=0.01&&!privacyMode&&!balHidden){
-        balLbl.innerHTML=`Balance · <span style="color:${up>=0?(isDark?'#4ade80':'#047857'):(isDark?'#f87171':'#b91c1c')}">open ${up>=0?'+':'-'}$${Math.abs(up).toFixed(2)}</span>`;
+        balLbl.innerHTML=`Balance · <span class="hs-open" style="color:${up>=0?(isDark?'#4ade80':'#047857'):(isDark?'#f87171':'#b91c1c')}">open ${up>=0?'+':'-'}$${Math.abs(up).toFixed(2)}</span>`;
       } else balLbl.textContent=balMode==='closed'?'Balance (closed)':'Balance';
     }
     try{wlFsBal();}catch(e){}
