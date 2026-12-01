@@ -8528,8 +8528,8 @@ async function jrImport(inp){
   const have=new Set();Object.keys(data).forEach(k=>(data[k].trades||[]).forEach(t=>have.add(String(t.id))));
   const add=[];Object.keys(tr).forEach(dk=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(dk))return;((tr[dk]&&tr[dk].trades)||[]).forEach(t=>{if(t&&t.id!=null&&!have.has(String(t.id))){have.add(String(t.id));add.push([dk,t]);}});});
   const total=Object.keys(tr).reduce((s,k)=>s+(((tr[k]||{}).trades||[]).length),0);
-  if(!add.length){uiAlert('Nothing new to import. All '+total+' trades in the file are already here.');return;}
-  if(!await uiConfirm('Import '+add.length+' new trade'+(add.length===1?'':'s')+' from this file? ('+(total-add.length)+' already here will be skipped.)',{title:'Import JSON',ok:'Import'}))return;
+  if(!add.length&&!(j.settings&&j.settings.pb)){uiAlert('Nothing new to import. All '+total+' trades in the file are already here.');return;}
+  if(add.length&&!await uiConfirm('Import '+add.length+' new trade'+(add.length===1?'':'s')+' from this file? ('+(total-add.length)+' already here will be skipped.)',{title:'Import JSON',ok:'Import'}))return;
   let done=0;
   for(const [dk,t] of add){
     if(!data[dk])data[dk]={trades:[]};
