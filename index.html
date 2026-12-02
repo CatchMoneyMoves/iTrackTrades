@@ -2597,24 +2597,28 @@ function showSyncStatus(state, text){
 const shotsPending=new Set();let shotsLoading=null,shotsEpoch=0;
 const TRADE_COLS='id,date,pair,timeframe,pnl,result,bias,setup,plan,notes,tags,youtube,source,fees,hl_fill_ids,is_draft,size,entry_price,exit_price,partial_exits,direction,entry_time,exit_time,archived';
 async function waitShots(){if(shotsLoading){try{await shotsLoading;}catch(e){}}}
+// Loads screenshots for the given trade ids in small batches. A failed batch is retried one trade
+// at a time, so one heavy or failed request never stops the rest from loading.
+async function shotsFetchIds(ids,epoch){
+  const byId={};Object.keys(data).forEach(dk=>(data[dk].trades||[]).forEach(t=>{byId[String(t.id)]=t;}));
+  const apply=rows=>(rows||[]).forEach(r=>{const t=byId[String(r.id)];if(t&&Array.isArray(r.screenshots)&&r.screenshots.length&&!(t.screenshots&&t.screenshots.length))t.screenshots=r.screenshots;shotsPending.delete(String(r.id));});
+  const get=async list=>{const {data:rows,error}=await supabaseClient.from('trades').select('id,screenshots').eq('user_id',currentUser.id).in('id',list);if(error)throw error;return rows;};
+  for(let i=0;i<ids.length;i+=10){
+    if(epoch!=null&&epoch!==shotsEpoch)return;
+    const batch=ids.slice(i,i+10);
+    try{apply(await get(batch));batch.forEach(id=>shotsPending.delete(String(id)));}
+    catch(e){
+      for(const id of batch){
+        for(let k=0;k<2;k++){try{apply(await get([id]));shotsPending.delete(String(id));break;}catch(e2){if(k)console.error('Screenshot load failed for trade',id,e2);}}
+      }
+    }
+  }
+}
 async function cloudPullShots(epoch){
   if(!currentUser)return;
-  const uid=currentUser.id,PAGE=30,byId={};
-  Object.keys(data).forEach(dk=>(data[dk].trades||[]).forEach(t=>{byId[String(t.id)]=t;}));
-  try{
-    for(let from=0;;from+=PAGE){
-      const {data:rows,error}=await supabaseClient.from('trades').select('id,screenshots').eq('user_id',uid).order('id').range(from,from+PAGE-1);
-      if(error)throw error;
-      if(epoch!==shotsEpoch)return;
-      (rows||[]).forEach(r=>{
-        const t=byId[String(r.id)];if(!t)return;
-        if(Array.isArray(r.screenshots)&&r.screenshots.length&&!(t.screenshots&&t.screenshots.length))t.screenshots=r.screenshots;
-        shotsPending.delete(String(r.id));
-      });
-      if(!rows||rows.length<PAGE)break;
-    }
-    if(epoch===shotsEpoch){shotsPending.clear();try{renderLoggedTrades();}catch(e){}}
-  }catch(err){console.error('Screenshot load failed:',err);}
+  const ids=[];Object.keys(data).forEach(dk=>(data[dk].trades||[]).forEach(t=>ids.push(t.id)));
+  try{await shotsFetchIds(ids,epoch);}catch(err){console.error('Screenshot load failed:',err);}
+  if(epoch===shotsEpoch){try{renderLoggedTrades();}catch(e){}}
 }
 async function cloudPullAll(){
   if(!currentUser)return;
@@ -8683,8 +8687,13 @@ async function ittRefreshFloat(){
 setInterval(function(){if(!document.hidden)ittRefreshFloat();},45000);
 setTimeout(ittRefreshFloat,4000);
 
-function jrExport(){
+async function jrExport(){
   try{
+    showSyncStatus('syncing','⟳ Loading screenshots for export...');
+    await waitShots();
+    if(currentUser&&shotsPending.size)await shotsFetchIds([...shotsPending]);
+    if(currentUser&&shotsPending.size){await new Promise(r=>setTimeout(r,1500));await shotsFetchIds([...shotsPending]);}
+    if(shotsPending.size){showSyncStatus('error','⚠ Export stopped');uiAlert('Export stopped: screenshots for '+shotsPending.size+' trade'+(shotsPending.size===1?'':'s')+' have not loaded yet, so the file would be incomplete. Nothing was downloaded. Try again in a moment.');return;}
     const out={app:'iTrackTrades-journal',v:1,exportedAt:new Date().toISOString(),trades:data,
       settings:{pb:(typeof pbData==='function'?pbData():null),links:quickLinks,pairs:customPairs,wallets:hlWallets}};
     const n=Object.keys(data).reduce((s,k)=>s+((data[k].trades||[]).length),0);
@@ -8692,7 +8701,9 @@ function jrExport(){
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);
     a.download='itracktrades-journal-'+new Date().toISOString().slice(0,10)+'.json';
     document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
-    showSyncStatus('synced','✓ Exported '+n+' trades');
+    const ns=Object.keys(data).reduce((s,k)=>s+((data[k].trades||[]).reduce((m,t)=>m+((t.screenshots||[]).length),0)),0);
+    showSyncStatus('synced','✓ Exported '+n+' trades, '+ns+' screenshots');
+    uiAlert('Exported '+n+' trades and '+ns+' screenshots.');
   }catch(e){uiAlert('Export failed: '+(e&&e.message?e.message:e));}
 }
 async function jrImport(inp){
@@ -8702,10 +8713,18 @@ async function jrImport(inp){
   const tr=j&&(j.trades||j.data);
   if(!j||!tr||typeof tr!=='object'||Array.isArray(tr)){uiAlert('That file is not an iTrackTrades export.');return;}
   if(!j.settings&&(j.quickLinks||j.customPairs))j.settings={links:j.quickLinks,pairs:j.customPairs};
+  await waitShots();if(currentUser&&shotsPending.size)await shotsFetchIds([...shotsPending]);
+  const cur={};Object.keys(data).forEach(k=>(data[k].trades||[]).forEach(t=>{cur[String(t.id)]=[k,t];}));
+  const fix=[];Object.keys(tr).forEach(dk=>((tr[dk]&&tr[dk].trades)||[]).forEach(t=>{const c=t&&t.id!=null&&cur[String(t.id)];if(c&&Array.isArray(t.screenshots)&&t.screenshots.length>((c[1].screenshots||[]).length))fix.push([c[0],c[1],t.screenshots]);}));
   const have=new Set();Object.keys(data).forEach(k=>(data[k].trades||[]).forEach(t=>have.add(String(t.id))));
   const add=[];Object.keys(tr).forEach(dk=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(dk))return;((tr[dk]&&tr[dk].trades)||[]).forEach(t=>{if(t&&t.id!=null&&!have.has(String(t.id))){have.add(String(t.id));add.push([dk,t]);}});});
   const total=Object.keys(tr).reduce((s,k)=>s+(((tr[k]||{}).trades||[]).length),0);
-  if(!add.length&&!(j.settings&&j.settings.pb)){uiAlert('Nothing new to import. All '+total+' trades in the file are already here.');return;}
+  let fixed=0;
+  if(fix.length&&await uiConfirm(fix.length+' trade'+(fix.length===1?' here is':'s here are')+' missing screenshots that this file has. Add them back?',{title:'Restore screenshots',ok:'Add screenshots',cancel:'Skip'})){
+    for(const [dk,t,sh] of fix){t.screenshots=sh.slice();shotsPending.delete(String(t.id));try{await cloudUpsertTrade(dk,t);fixed++;}catch(e){console.warn('screenshot restore',e);}}
+    saveData();
+  }
+  if(!add.length&&!(j.settings&&j.settings.pb)){try{renderLoggedTrades();renderCalendar();}catch(e){}uiAlert(fixed?'Added screenshots back to '+fixed+' trade'+(fixed===1?'':'s')+'. All '+total+' trades were already here.':'Nothing new to import. All '+total+' trades in the file are already here.');return;}
   if(add.length&&!await uiConfirm('Import '+add.length+' new trade'+(add.length===1?'':'s')+' from this file? ('+(total-add.length)+' already here will be skipped.)',{title:'Import JSON',ok:'Import'}))return;
   let done=0;
   for(const [dk,t] of add){
@@ -8725,7 +8744,7 @@ async function jrImport(inp){
     }catch(e){console.warn('restore settings',e);}
   }
   try{renderCalendar();renderQuarterlyOverview();updateStats();renderLoggedTrades();renderSettings();}catch(e){}
-  uiAlert('Imported '+done+' trade'+(done===1?'':'s')+'.');
+  uiAlert('Imported '+done+' trade'+(done===1?'':'s')+'.'+(fixed?' Added screenshots back to '+fixed+'.':''));
 }
 
 var ittTheme='violet';
