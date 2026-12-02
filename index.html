@@ -3589,7 +3589,7 @@ function icMount(box,coin,dark){
 async function icLoad(){
   var me=ic;if(!me)return;var msg=me.root.querySelector('.ic-msg');
   try{
-    var now=Date.now(),c=await icFetch(me.coin,me.tf,now-me.iv*1500,now);
+    var now=Date.now(),c=await icFetch(me.coin,me.tf,Math.max(1577836800000,now-me.iv*1500),now);
     if(ic!==me)return;
     if(icFxCoin(me.coin)){me.wlim=icLim(c);c=icClean(c,me.wlim);}
     me.candles=c;msg.textContent=c.length?'':'No chart data for this market.';msg.hidden=!!c.length;
