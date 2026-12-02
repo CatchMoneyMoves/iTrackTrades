@@ -2037,16 +2037,9 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
  html body.ic-set-open .topbar,html body.ic-set-open .dock,html body.ic-set-open .dock-mini{display:none !important}
  .ic-set .ics-head{padding-top:calc(14px + env(safe-area-inset-top)) !important}
 }
-</style>
-<style id="itt-exsync">
-.ex-sync{margin-top:14px;padding-top:14px;border-top:1px solid rgba(127,140,155,.25)}
-.ex-sync-t{font-size:.86rem;font-weight:600}
-.ex-sync-d{font-size:.78rem;opacity:.7;margin:4px 0 10px;line-height:1.45}
-.ex-sync-r{display:flex;flex-wrap:wrap;gap:8px}
-.ex-sw{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:10px;border:1px solid rgba(127,140,155,.4);background:none;color:inherit;font:inherit;font-size:.84rem;font-weight:600;cursor:pointer}
-.ex-sw b{font-weight:600;opacity:.65;font-size:.76rem}
-.ex-dot{width:9px;height:9px;border-radius:50%;background:rgba(127,140,155,.6)}
-.ex-sw.on{border-color:#0077c0}.ex-sw.on .ex-dot{background:#0077c0}.ex-sw.on b{opacity:1;color:#0077c0}
+.wx-opts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.wx-opts .ui-dlg-btn{width:100%;min-height:46px}
+.wx-btn{font-size:.68rem !important;font-weight:700;border:1px solid rgba(127,140,155,.45) !important;border-radius:7px !important;padding:3px 7px !important;width:auto !important;min-width:0 !important;height:auto !important;opacity:1 !important;letter-spacing:.02em}
 </style>
 </head>
 <body>
@@ -2269,7 +2262,6 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
           <div id="hl-wallet-list"></div>
           <div class="quick-link-add" onclick="addHlWallet()" title="Add another wallet"><span style="font-size:12px;flex-shrink:0">+</span> Add wallet</div>
         </div>
-        <div id="ex-sync" class="ex-sync"></div>
         <div style="display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap">
           <button class="hl-sync-btn" id="hl-sync-btn" style="width:auto;margin:0;padding:9px 16px;font-size:0.85rem" onclick="syncHyperliquid()">Sync now</button>
           <div class="hl-last-sync" id="hl-last-sync" style="padding:0"></div>
@@ -2474,6 +2466,7 @@ function pbApply(pb){
   if(pb&&typeof pb==='object'){startPref=typeof pb.st==='string'?pb.st:'';tdLayout=Array.isArray(pb.lay)?pb.lay:[];if(typeof tdApplyLayout==='function'&&document.getElementById('td-grid'))try{tdApplyLayout();}catch(e){}if(pb.ob&&typeof pb.ob==='object'&&(+pb.ob.s||0)>=onbState.s)onbState={s:+pb.ob.s||0,x:pb.ob.x?1:0,d:pb.ob.d?1:0};qlOn=pb.ql!==false;riskPt=parseFloat(pb.rpt)>0?parseFloat(pb.rpt):0;applyQl();playbook=Array.isArray(pb.notes)?pb.notes:[];tourDone=pb.tour===true;
     balMode=pb.bal==='closed'?'closed':'live';if(pb.th&&typeof ittApplyTheme==='function')ittApplyTheme(pb.th,true);
     if(pb.wl&&typeof pb.wl==='object'&&!Array.isArray(pb.wl)){const m={};Object.keys(pb.wl).slice(0,50).forEach(k=>{if(typeof pb.wl[k]==='string'&&pb.wl[k].trim())m[k.toLowerCase()]=pb.wl[k].trim().slice(0,30);});walletLabels=m;try{localStorage.setItem('tj2_wallet_labels',JSON.stringify(m));}catch(e){}}
+    if(pb.wx&&typeof pb.wx==='object'&&!Array.isArray(pb.wx)){const m={};Object.keys(pb.wx).slice(0,50).forEach(k=>{if(pb.wx[k]==='hl'||pb.wx[k]==='lt')m[k.toLowerCase()]=pb.wx[k];});try{localStorage.setItem('tj2_wallet_ex',JSON.stringify(m));}catch(e){}}
     psHidden=strs(pb.hp).slice(0,300);
     pairAlias={};if(pb.pa&&typeof pb.pa==='object'&&!Array.isArray(pb.pa)){Object.keys(pb.pa).slice(0,500).forEach(k=>{const v=pb.pa[k];if(typeof v==='string'&&v.trim()&&k.trim())pairAlias[k.trim().slice(0,40)]=v.trim().slice(0,40);});}
     riskCfg={mode:(pb.risk&&pb.risk.mode==='pct')?'pct':'usd',val:(pb.risk&&isFinite(parseFloat(pb.risk.val))&&parseFloat(pb.risk.val)>0)?parseFloat(pb.risk.val):0};pbSetups=strs(pb.setups);pbTags={};pbDescs={};
@@ -2485,7 +2478,7 @@ function pbApply(pb){
 let balMode='live';
 let pairAlias={}; // ticker -> combined name (display only; trades keep their own ticker)
 let psHidden=[]; // pairs hidden from the Summary table only (numbers and charts still count them)
-function pbData(){return {notes:playbook,setups:pbSetups,tags:pbTags,descs:pbDescs,tour:tourDone,risk:riskCfg,bal:balMode,th:(typeof ittTheme==='string'?ittTheme:'violet'),hp:psHidden,pa:pairAlias,st:startPref,ql:qlOn,rpt:riskPt,ob:onbState,lay:tdLayout,wl:walletLabels};}
+function pbData(){return {notes:playbook,setups:pbSetups,tags:pbTags,descs:pbDescs,tour:tourDone,risk:riskCfg,bal:balMode,th:(typeof ittTheme==='string'?ittTheme:'violet'),hp:psHidden,pa:pairAlias,st:startPref,ql:qlOn,rpt:riskPt,ob:onbState,lay:tdLayout,wl:walletLabels,wx:wxMap()};}
 try{pbApply(JSON.parse(localStorage.getItem('tj2_playbook')||'null'));}catch(e){}
 let customPairs=[];
 
@@ -7303,14 +7296,7 @@ function renderHlRecon(){
   el.title=`Perps ${m(hlAccount.perps)} + Spot USDC ${m(hlAccount.spot)}. Click the Balance at the top to re-anchor the journal to your real balance.`;
 }
 
-var EX_NAMES={hyperliquid:'Hyperliquid',lighter:'Lighter',aster:'Aster'};
-function exSyncMap(){try{return JSON.parse(localStorage.getItem('tj2_sync_off')||'{}')||{};}catch(e){return {};}}
-function exSyncOff(k){return !!exSyncMap()[k];}
-function exSyncToggle(k){var m=exSyncMap();if(m[k])delete m[k];else m[k]=1;safeSetItem('tj2_sync_off',JSON.stringify(m));renderExSync();}
-function renderExSync(){var el=document.getElementById('ex-sync');if(!el)return;var ks=Object.keys(EX_NAMES).filter(function(k){return exOn(k);});if(ks.length<2){el.innerHTML='';return;}
-  el.innerHTML='<div class="ex-sync-t">Auto-sync exchanges</div><div class="ex-sync-d">Turn off an exchange you are not using to make syncing faster. The Sync button still pulls every exchange.</div><div class="ex-sync-r">'+ks.map(function(k){var off=exSyncOff(k);return '<button type="button" class="ex-sw'+(off?'':' on')+'" onclick="exSyncToggle(\''+k+'\')" aria-pressed="'+(off?'false':'true')+'"><span class="ex-dot"></span>'+EX_NAMES[k]+'<b>'+(off?'Off':'On')+'</b></button>';}).join('')+'</div>';}
 function renderHlStatus(){
-  renderExSync();
   renderHlRecon();
   const listEl=document.getElementById('hl-wallet-list');
   if(listEl){
@@ -7322,6 +7308,7 @@ function renderHlStatus(){
         const lb=wlGet(w);
         return `<div class="hl-wallet-row" title="${w}">
           <span class="hl-addr" onclick="wlEdit(${i})">${lb?lb.replace(/[<>&"]/g,'')+' <span style="color:#8493a1;font-size:.78em">'+short+'</span>':short}</span>
+          <button class="ql-icon-btn wx-btn" onclick="wxEdit(${i})" title="Exchange to sync" aria-label="Exchange to sync">${wxLabel(w)}</button>
           <button class="ql-icon-btn" onclick="wlEdit(${i})" title="Name this wallet" aria-label="Name this wallet">🏷️</button>
           <button class="ql-icon-btn hl-star${i===0?' on':''}" onclick="starHlWallet(${i})" title="${i===0?'Default wallet for your balance':'Use this wallet for your balance'}" aria-label="${i===0?'Default wallet for your balance':'Use this wallet for your balance'}" aria-pressed="${i===0?'true':'false'}">${i===0?'★':'☆'}</button>
           <button class="ql-icon-btn" onclick="editHlWallet(${i})" title="Edit" style="color:#0077c0">✏️</button>
@@ -7363,6 +7350,23 @@ async function persistHlWallets(){
   renderHlStatus();
 }
 
+var WX_KEY='tj2_wallet_ex';
+function wxMap(){try{return JSON.parse(localStorage.getItem('tj2_wallet_ex')||'{}')||{};}catch(e){return {};}}
+function wxGet(w){var v=wxMap()[String(w).toLowerCase()];return v==='hl'||v==='lt'?v:'both';}
+function wxSet(w,v){var m=wxMap();if(v==='hl'||v==='lt')m[String(w).toLowerCase()]=v;else delete m[String(w).toLowerCase()];safeSetItem('tj2_wallet_ex',JSON.stringify(m));try{pbPersist();}catch(e){}}
+function wxOn(w,k){var v=wxGet(w);return v==='both'||v===k;}
+function wxLabel(w){var v=wxGet(w);return v==='hl'?'HL':v==='lt'?'LT':'HL+LT';}
+function wxChoose(cur,title){return new Promise(function(resolve){
+  var back=document.createElement('div');back.className='ui-dlg-back';var box=document.createElement('div');box.className='ui-dlg';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');
+  box.innerHTML='<div class="ui-dlg-title"></div><div class="ui-dlg-msg">Choose where this address trades. Syncing only the exchange you use is faster.</div><div class="wx-opts"></div>';
+  box.querySelector('.ui-dlg-title').textContent=title||'Which exchange do you want to sync?';
+  var o=box.querySelector('.wx-opts');
+  [['hl','Hyperliquid'],['lt','Lighter'],['both','Both']].forEach(function(x){var b=document.createElement('button');b.type='button';b.className='ui-dlg-btn '+(x[0]===cur?'primary':'ghost');b.textContent=x[1];b.onclick=function(){done(x[0]);};o.appendChild(b);});
+  function done(v){document.removeEventListener('keydown',onKey,true);back.remove();resolve(v);}
+  function onKey(e){if(e.key==='Escape'){e.stopPropagation();done(cur||'both');}}
+  document.addEventListener('keydown',onKey,true);back.appendChild(box);document.body.appendChild(back);
+  var f=o.querySelector('.primary')||o.firstChild;try{f.focus();}catch(e){}});}
+async function wxEdit(i){var w=hlWallets[i];if(!w)return;var v=await wxChoose(wxGet(w),'Exchange to sync');wxSet(w,v);renderHlStatus();try{hlAutoSync(true);}catch(e){}}
 async function addHlWallet(){
   const input=await uiPrompt('Paste your wallet address. It starts with 0x.','',{title:'Add wallet',ok:'Add',placeholder:'0x…'});
   if(input===null)return;
@@ -7378,6 +7382,7 @@ async function addHlWallet(){
   }
   hlWallets.push(v);
   try{const nm=await uiPrompt('Name this wallet (optional), for example Lighter or Aster.','',{title:'Wallet name',ok:'Save',placeholder:'Name'});if(nm&&nm.trim()){walletLabels[v.toLowerCase()]=nm.trim().slice(0,30);localStorage.setItem('tj2_wallet_labels',JSON.stringify(walletLabels));try{pbPersist();}catch(e){}}}catch(e){}
+  wxSet(v,await wxChoose('both'));
   await persistHlWallets();
   hlAutoSync(true);
 }
@@ -7466,6 +7471,7 @@ async function fetchHyperliquidFunding(wallet,startMs){
 // Real account value across all wallets: perps (main + HIP-3 dexes) + spot USDC.
 // Also sums unrealized PnL on open positions so the reconciliation can explain it.
 async function fetchHyperliquidAccount(wallets){
+  wallets=(wallets||[]).filter(function(w){return wxOn(w,'hl');});if(!wallets.length)return null;
   // Live account value per wallet, matching Hyperliquid's Portfolio Value.
   // Account kinds:
   //   standard: perps account value + spot USDC (separate pots)
@@ -7752,7 +7758,6 @@ async function syncHyperliquid(opts){
     return;
   }
   if(hlSyncing)return;
-  if(auto&&exSyncOff('hyperliquid'))return;
   // Manual sync while on the free limit: show the plans popup (auto-sync never does).
   let limitShown=false;
   if(typeof planCanAdd==='function'&&!planCanAdd()){limitShown=true;limitBanner();}
@@ -7768,7 +7773,7 @@ async function syncHyperliquid(opts){
     // collide when deduped below. Open positions are keyed by coin — if two
     // wallets hold the same coin, sizes are summed so the grouper still sees
     // a live position for that coin.
-    await Promise.all(hlWallets.flatMap(wallet=>HL_DEXES.map(async dex=>{
+    await Promise.all(hlWallets.filter(w=>wxOn(w,'hl')).flatMap(wallet=>HL_DEXES.map(async dex=>{
         try{
           const wk=wallet.toLowerCase();
           const [dexFills,dexPositions]=await Promise.all([fetchHyperliquidFills(wallet,dex),fetchHyperliquidState(wallet,dex)]);
@@ -8370,13 +8375,12 @@ async function syncLighter(opts){
   const auto=!!(opts&&opts.auto);
   if(!hlWallets.length||ltSyncing)return;
   if(!exOn('lighter'))return;
-  if(auto&&exSyncOff('lighter'))return;
   if(auto&&Date.now()-ltLast<120000)return;
   ltLast=Date.now();
   ltSyncing=true;
   try{
     const groups=[];
-    await Promise.all(hlWallets.map(async wallet=>{
+    await Promise.all(hlWallets.filter(w=>wxOn(w,'lt')).map(async wallet=>{
       const idxs=ltIdxCache[wallet]&&ltIdxCache[wallet].length?ltIdxCache[wallet]:await ltAccountIndexes(wallet);
       if(idxs.length)ltIdxCache[wallet]=idxs;
       const per=await Promise.all(idxs.map(async acct=>ltGroup(ltNormalize(await ltFetchTrades(acct),acct))));
@@ -8421,6 +8425,7 @@ async function ltSnapshot(wallet,force){
   pos.forEach(function(q){q.ch='lt:'+q.coin;});const v={total:total,unrealized:unrealized,pos:pos};ltSnapCache[wallet]={t:Date.now(),v:v};return v;
 }
 async function ltSnapshotWallets(wallets){
+  wallets=(wallets||[]).filter(function(w){return wxOn(w,'lt');});
   let total=0,unrealized=0,got=false;
   (await Promise.all(wallets.map(w=>ltSnapshot(w)))).forEach(s=>{if(s){got=true;total+=s.total;unrealized+=s.unrealized;}});
   return got?{total:total,unrealized:unrealized}:null;
@@ -8506,6 +8511,7 @@ async function asSnapshot(addr,force){
   asSnapCache[addr]={t:Date.now(),v:v};return v;
 }
 async function asSnapshotWallets(wallets){
+  wallets=(wallets||[]).filter(function(w){return wxOn(w,'hl');});
   let total=0,unrealized=0,got=false;
   (await Promise.all(wallets.map(w=>asSnapshot(w).catch(()=>null)))).forEach(s=>{if(s&&(s.total||s.pos.length)){got=true;total+=s.total;unrealized+=s.unrealized;}});
   return got?{total:total,unrealized:unrealized}:null;
@@ -8562,12 +8568,12 @@ async function syncAster(opts){
   const auto=!!(opts&&opts.auto);
   if(!hlWallets.length||asSyncing)return;
   if(!exOn('aster'))return;
-  if(auto&&exSyncOff('aster'))return;
   if(auto&&Date.now()-asLast<120000)return;
   asLast=Date.now();asSyncing=true;
   try{
     const groups=[];let priv=false,any=false;
     for(const wallet of hlWallets){
+      if(!wxOn(wallet,'hl'))continue;
       const addr=wallet.toLowerCase();
       const snap=await asSnapshot(wallet,true);
       if(snap&&snap.privacy&&String(snap.privacy).toUpperCase()==='PRIVATE')priv=true;
