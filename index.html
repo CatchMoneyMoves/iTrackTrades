@@ -3696,7 +3696,7 @@ function icIndOverlay(x,T,back){
     else line(r.a,col,1.6);});
   x.restore();}
 function icIndLegend(x,T,oi){
-  if(!ic.inds||!ic.inds.length)return;var R=icIndCalc(),y=16;x.save();x.font='600 11px Inter,system-ui,sans-serif';x.textBaseline='middle';x.textAlign='left';
+  if(!ic.inds||!ic.inds.length)return;var R=icIndCalc(),y=(typeof icOhlcOn==='function'&&icOhlcOn())?36:16;x.save();x.font='600 11px Inter,system-ui,sans-serif';x.textBaseline='middle';x.textAlign='left';
   ic.inds.forEach(function(d,j){if(!IC_IND[d.k].ov)return;var r=R[j],col=d.k==='sess'?'#4caf50':(d.col||IC_IND[d.k].col),v=d.k==='bb'?r.m[oi]:(r.a?r.a[oi]:null),t=icIndName(d)+(v!=null?'  '+icFmt(v):'');
     x.fillStyle=col;x.fillText(t,icLX(),y);y+=14;});x.restore();}
 function icPanes(x,T,PW,PH,H,hv,oi){
