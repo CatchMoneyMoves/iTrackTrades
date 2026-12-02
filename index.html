@@ -3542,6 +3542,8 @@ async function icFetchLt(coin,tf,start,end){
   if(ivT>B[used]){var out=[],cur=null,off=tf==='1w'?345600000:0;
     rows.forEach(function(c){var k;if(tf==='1M'){var dt=new Date(c.t);k=Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth(),1);}else k=Math.floor((c.t-off)/ivT)*ivT+off;
       if(!cur||cur.t!==k){cur={t:k,o:c.o,h:c.h,l:c.l,c:c.c,v:c.v};out.push(cur);}else{cur.h=Math.max(cur.h,c.h);cur.l=Math.min(cur.l,c.l);cur.c=c.c;cur.v+=c.v;}});rows=out;}
+  /* Lighter's own chart opens each candle at the previous candle's close, so bodies connect with no gaps. Match that. */
+  for(var gi=1;gi<rows.length;gi++){var pv=rows[gi-1],cv=rows[gi];if(tf==='1M'||cv.t-pv.t<=ivT*1.5){cv.o=pv.c;if(cv.o>cv.h)cv.h=cv.o;if(cv.o<cv.l)cv.l=cv.o;}}
   return rows;
 }
 async function icFetch(coin,tf,start,end){
