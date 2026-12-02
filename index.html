@@ -2038,6 +2038,16 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
  .ic-set .ics-head{padding-top:calc(14px + env(safe-area-inset-top)) !important}
 }
 </style>
+<style id="itt-exsync">
+.ex-sync{margin-top:14px;padding-top:14px;border-top:1px solid rgba(127,140,155,.25)}
+.ex-sync-t{font-size:.86rem;font-weight:600}
+.ex-sync-d{font-size:.78rem;opacity:.7;margin:4px 0 10px;line-height:1.45}
+.ex-sync-r{display:flex;flex-wrap:wrap;gap:8px}
+.ex-sw{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:10px;border:1px solid rgba(127,140,155,.4);background:none;color:inherit;font:inherit;font-size:.84rem;font-weight:600;cursor:pointer}
+.ex-sw b{font-weight:600;opacity:.65;font-size:.76rem}
+.ex-dot{width:9px;height:9px;border-radius:50%;background:rgba(127,140,155,.6)}
+.ex-sw.on{border-color:#0077c0}.ex-sw.on .ex-dot{background:#0077c0}.ex-sw.on b{opacity:1;color:#0077c0}
+</style>
 </head>
 <body>
 <script>try{if(localStorage.getItem("tj2_theme")!=="light")document.body.classList.add("dark");}catch(e){document.body.classList.add("dark");}</script>
@@ -2259,6 +2269,7 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
           <div id="hl-wallet-list"></div>
           <div class="quick-link-add" onclick="addHlWallet()" title="Add another wallet"><span style="font-size:12px;flex-shrink:0">+</span> Add wallet</div>
         </div>
+        <div id="ex-sync" class="ex-sync"></div>
         <div style="display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap">
           <button class="hl-sync-btn" id="hl-sync-btn" style="width:auto;margin:0;padding:9px 16px;font-size:0.85rem" onclick="syncHyperliquid()">Sync now</button>
           <div class="hl-last-sync" id="hl-last-sync" style="padding:0"></div>
@@ -7292,7 +7303,14 @@ function renderHlRecon(){
   el.title=`Perps ${m(hlAccount.perps)} + Spot USDC ${m(hlAccount.spot)}. Click the Balance at the top to re-anchor the journal to your real balance.`;
 }
 
+var EX_NAMES={hyperliquid:'Hyperliquid',lighter:'Lighter',aster:'Aster'};
+function exSyncMap(){try{return JSON.parse(localStorage.getItem('tj2_sync_off')||'{}')||{};}catch(e){return {};}}
+function exSyncOff(k){return !!exSyncMap()[k];}
+function exSyncToggle(k){var m=exSyncMap();if(m[k])delete m[k];else m[k]=1;safeSetItem('tj2_sync_off',JSON.stringify(m));renderExSync();}
+function renderExSync(){var el=document.getElementById('ex-sync');if(!el)return;var ks=Object.keys(EX_NAMES).filter(function(k){return exOn(k);});if(ks.length<2){el.innerHTML='';return;}
+  el.innerHTML='<div class="ex-sync-t">Auto-sync exchanges</div><div class="ex-sync-d">Turn off an exchange you are not using to make syncing faster. The Sync button still pulls every exchange.</div><div class="ex-sync-r">'+ks.map(function(k){var off=exSyncOff(k);return '<button type="button" class="ex-sw'+(off?'':' on')+'" onclick="exSyncToggle(\''+k+'\')" aria-pressed="'+(off?'false':'true')+'"><span class="ex-dot"></span>'+EX_NAMES[k]+'<b>'+(off?'Off':'On')+'</b></button>';}).join('')+'</div>';}
 function renderHlStatus(){
+  renderExSync();
   renderHlRecon();
   const listEl=document.getElementById('hl-wallet-list');
   if(listEl){
@@ -7734,6 +7752,7 @@ async function syncHyperliquid(opts){
     return;
   }
   if(hlSyncing)return;
+  if(auto&&exSyncOff('hyperliquid'))return;
   // Manual sync while on the free limit: show the plans popup (auto-sync never does).
   let limitShown=false;
   if(typeof planCanAdd==='function'&&!planCanAdd()){limitShown=true;limitBanner();}
@@ -8351,6 +8370,7 @@ async function syncLighter(opts){
   const auto=!!(opts&&opts.auto);
   if(!hlWallets.length||ltSyncing)return;
   if(!exOn('lighter'))return;
+  if(auto&&exSyncOff('lighter'))return;
   if(auto&&Date.now()-ltLast<120000)return;
   ltLast=Date.now();
   ltSyncing=true;
@@ -8542,6 +8562,7 @@ async function syncAster(opts){
   const auto=!!(opts&&opts.auto);
   if(!hlWallets.length||asSyncing)return;
   if(!exOn('aster'))return;
+  if(auto&&exSyncOff('aster'))return;
   if(auto&&Date.now()-asLast<120000)return;
   asLast=Date.now();asSyncing=true;
   try{
