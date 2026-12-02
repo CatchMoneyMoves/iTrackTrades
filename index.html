@@ -3492,22 +3492,32 @@ async function icRemoteSave(coin,d){
   try{var r=await supabaseClient.from('chart_drawings').upsert({user_id:currentUser.id,coin:coin,data:d,updated_at:new Date().toISOString()},{onConflict:'user_id,coin'});
     if(r.error)icRemoteErr(r.error);}catch(e){}
 }
+async function icLtRaw(id,base,start,end,biv){
+  var cb=Math.min(5000,Math.ceil((end-start)/biv)+5);
+  var one=async function(a,b,n){var last=null;for(var pi=0;pi<2;pi++){var path=pi===0?'/api/v1/candlesticks':'/api/v1/candles';try{var r=await fetch(LT_API+path+'?market_id='+id+'&resolution='+base+'&start_timestamp='+Math.floor(a)+'&end_timestamp='+Math.floor(b)+'&count_back='+n);if(!r.ok){last=new Error('candles http '+r.status);continue;}var j=await r.json();var arr=j.candlesticks||j.candles||j.c||j.data||[];if(Array.isArray(arr)&&arr.length)return arr;last=new Error('candles empty');}catch(e){last=e;}}throw (last||new Error('candles failed'));};
+  var cb2=Math.min(cb,500),cb3=Math.min(cb,60),V=[[start,end,cb],[start/1000,end/1000,cb],[0,end,cb],[0,end/1000,cb],[start,end,cb2],[start/1000,end/1000,cb2],[0,end,cb2],[0,end/1000,cb2],[end-biv*cb3,end,cb3],[(end-biv*cb3)/1000,end/1000,cb3]];
+  var raw=[],lastErr=null,key='LT_CV_'+base,k0=window[key]!=null?window[key]:0,order=[];order.push(k0);for(var q=0;q<V.length;q++)if(q!==k0)order.push(q);
+  for(var oi=0;oi<order.length&&!raw.length;oi++){try{var got=await one(V[order[oi]][0],V[order[oi]][1],V[order[oi]][2]);if(got.length){raw=got;window[key]=order[oi];}}catch(e){lastErr=e;}}
+  if(!raw.length)throw (lastErr||new Error('no Lighter candles'));
+  return raw.map(function(c){var t=+(c.timestamp!=null?c.timestamp:c.t);if(t<1e11)t*=1000;return {t:t,o:+(c.open!=null?c.open:c.o),h:+(c.high!=null?c.high:c.h),l:+(c.low!=null?c.low:c.l),c:+(c.close!=null?c.close:c.c),v:+(c.volume0!=null?c.volume0:c.v)||0};}).filter(function(c){return isFinite(c.o)&&isFinite(c.c)&&c.t>0;}).sort(function(a,b){return a.t-b.t;});
+}
 async function icFetchLt(coin,tf,start,end){
   var sym=String(coin).slice(3),id=LT_MKT[sym];
   if(id==null){try{var o=await wlFetchLt();Object.assign(wlMeta,o);}catch(e){}id=LT_MKT[sym];}
   if(id==null)throw new Error('no market');
+  /* Lighter serves 1m 5m 15m 30m 1h 4h 12h 1d 1w. Every other timeframe is built from a smaller one,
+     and if a native timeframe fails it is rebuilt from the next smaller one, so every timeframe has data. */
   var B={'1m':60000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'4h':14400000,'12h':43200000,'1d':86400000,'1w':604800000};
-  var M={'3m':['1m',3],'2h':['1h',2],'8h':['4h',2],'3d':['1d',3],'1M':['1d',30]};
-  var base=M[tf]?M[tf][0]:tf,fac=M[tf]?M[tf][1]:1,biv=B[base];
-  if(!biv)throw new Error('timeframe');
-  var cb=Math.min(5000,Math.ceil((end-start)/biv)+5);
-  var one=async function(a,b,n){var last=null;for(var pi=0;pi<2;pi++){var path=pi===0?'/api/v1/candlesticks':'/api/v1/candles';try{var r=await fetch(LT_API+path+'?market_id='+id+'&resolution='+base+'&start_timestamp='+Math.floor(a)+'&end_timestamp='+Math.floor(b)+'&count_back='+n);if(!r.ok){last=new Error('candles http '+r.status);continue;}var j=await r.json();var arr=j.candlesticks||j.candles||j.c||j.data||[];if(Array.isArray(arr)&&arr.length)return arr;last=new Error('candles empty');}catch(e){last=e;}}throw (last||new Error('candles failed'));};
-  var cb2=Math.min(cb,500),V=[[start,end,cb],[start/1000,end/1000,cb],[0,end,cb],[0,end/1000,cb],[start,end,cb2],[start/1000,end/1000,cb2],[0,end,cb2],[0,end/1000,cb2]];
-  var raw=[],lastErr=null,k0=window.LT_CV!=null?window.LT_CV:0,order=[];order.push(k0);for(var q=0;q<V.length;q++)if(q!==k0)order.push(q);
-  for(var oi=0;oi<order.length&&!raw.length;oi++){try{var got=await one(V[order[oi]][0],V[order[oi]][1],V[order[oi]][2]);if(got.length){raw=got;window.LT_CV=order[oi];}}catch(e){lastErr=e;}}
-  if(!raw.length)throw (lastErr||new Error('no Lighter candles'));
-  var rows=raw.map(function(c){var t=+(c.timestamp!=null?c.timestamp:c.t);if(t<1e11)t*=1000;return {t:t,o:+(c.open!=null?c.open:c.o),h:+(c.high!=null?c.high:c.h),l:+(c.low!=null?c.low:c.l),c:+(c.close!=null?c.close:c.c),v:+(c.volume0!=null?c.volume0:c.v)||0};}).filter(function(c){return isFinite(c.o)&&isFinite(c.c)&&c.t>0;}).sort(function(a,b){return a.t-b.t;});
-  if(fac>1){var iv=biv*fac,out=[],cur=null;rows.forEach(function(c){var k=Math.floor(c.t/iv)*iv;if(!cur||cur.t!==k){cur={t:k,o:c.o,h:c.h,l:c.l,c:c.c,v:c.v};out.push(cur);}else{cur.h=Math.max(cur.h,c.h);cur.l=Math.min(cur.l,c.l);cur.c=c.c;cur.v+=c.v;}});rows=out;}
+  var M={'3m':'1m','2h':'1h','8h':'4h','3d':'1d','1M':'1d'};
+  var F={'1w':'1d','12h':'4h','1d':'4h','4h':'1h','1h':'15m','30m':'15m','15m':'5m','5m':'1m'};
+  var base=M[tf]||tf;if(!B[base])throw new Error('timeframe');
+  var rows,used=base;
+  try{rows=await icLtRaw(id,base,start,end,B[base]);}
+  catch(e){var fb=F[base];if(!fb)throw e;rows=await icLtRaw(id,fb,start,end,B[fb]);used=fb;}
+  var ivT=icIv(tf);
+  if(ivT>B[used]){var out=[],cur=null,off=tf==='1w'?345600000:0;
+    rows.forEach(function(c){var k;if(tf==='1M'){var dt=new Date(c.t);k=Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth(),1);}else k=Math.floor((c.t-off)/ivT)*ivT+off;
+      if(!cur||cur.t!==k){cur={t:k,o:c.o,h:c.h,l:c.l,c:c.c,v:c.v};out.push(cur);}else{cur.h=Math.max(cur.h,c.h);cur.l=Math.min(cur.l,c.l);cur.c=c.c;cur.v+=c.v;}});rows=out;}
   return rows;
 }
 async function icFetch(coin,tf,start,end){
