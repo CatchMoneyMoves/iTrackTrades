@@ -1737,6 +1737,19 @@ body.dark #page-today,body.dark .rv-back{--td-card:#0b1015;--td-line:rgba(255,25
 /* quick links optional */
 body.no-ql #top-links,body.no-ql #ql-toggle,body.no-ql #linkbar{display:none !important}
 </style>
+<style id="itt-topbar">
+@media(max-width:768px){
+body:not(:has(#page-watchlist.active)) .topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px}
+body:not(:has(#page-watchlist.active)) .topbar .topbar-left{display:contents}
+body:not(:has(#page-watchlist.active)) .topbar .brand{order:1;flex:0 0 auto}
+body:not(:has(#page-watchlist.active)) .topbar .ql-toggle{order:2;flex:0 0 auto}
+body:not(:has(#page-watchlist.active)) .topbar .top-actions{order:3;margin-left:auto;flex:0 0 auto}
+body:not(:has(#page-watchlist.active)) .topbar .header-stats{order:4;flex:1 1 100%;min-width:0;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:6px}
+body:not(:has(#page-watchlist.active)) .topbar .header-stats .hstat{min-width:0;flex:0 1 auto}
+body:not(:has(#page-watchlist.active)) .topbar .header-stats .hstat-val,body:not(:has(#page-watchlist.active)) .topbar .header-stats .hstat-lbl{white-space:nowrap}
+body:not(:has(#page-watchlist.active)) .topbar .top-links{order:5;flex:1 1 100%;margin:0;min-width:0}
+}
+</style>
 <style id="itt-chartlayout">
 .hs-float{display:none}
 #top-hl{display:none}
