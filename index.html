@@ -9189,6 +9189,9 @@ body.dark .wl-ddf{border-color:#1a222b}
  .wl-ddh,.wl-ddr{grid-template-columns:28px minmax(0,1.5fr) 1fr 1fr}
  .wl-ddh .x,.wl-ddr .x{display:none}
 }
+.wl-ddr.wl-ddsub>span:nth-child(2){padding-left:14px;position:relative}
+.wl-ddr.wl-ddsub>span:nth-child(2)::before{content:'';position:absolute;left:3px;top:50%;width:7px;height:1px;background:currentColor;opacity:.35}
+.wl-ddt{flex:none;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}.wl-ddt::-webkit-scrollbar{display:none}.wl-ddt button{flex:0 0 auto;white-space:nowrap}
 </style>
 <script>
 (function(){
@@ -9196,15 +9199,28 @@ var dd=null,tab='fav',q='';
 function esc(x){return typeof pbEsc==='function'?pbEsc(x):String(x).replace(/[&<>"]/g,'')}
 function cpt(v){if(!isFinite(v))return'—';var a=Math.abs(v);return'$'+(a>=1e9?(v/1e9).toFixed(2)+'B':a>=1e6?(v/1e6).toFixed(1)+'M':a>=1e3?(v/1e3).toFixed(0)+'K':v.toFixed(0));}
 window.wlFav=function(n){var i=wlPairs.indexOf(n);if(i>-1){wlPairs.splice(i,1);}else{if(wlPairs.length>=30){wlSay('The watchlist holds up to 30 pairs.');return;}wlPairs.push(n);}wlSave();wlRenderList();wlRenderHead();if(dd)rows();};
+var CM={XAU:1,GOLD:1,XAG:1,SILVER:1,XPT:1,PLATINUM:1,XPD:1,PALLADIUM:1,CL:1,WTI:1,USOIL:1,UKOIL:1,BRENT:1,OIL:1,CRUDE:1,NATGAS:1,NG:1,COPPER:1,HG:1,URANIUM:1,CORN:1,WHEAT:1,SOY:1,SOYBEAN:1,COCOA:1,COFFEE:1,SUGAR:1,COTTON:1,LUMBER:1,ALUMINUM:1,ALUMINIUM:1},
+ IX={XYZ100:1,SP500:1,SPX:1,US500:1,NDX:1,NAS100:1,US100:1,NASDAQ:1,DJI:1,DOW:1,US30:1,RUT:1,US2000:1,RUSSELL:1,DAX:1,GER40:1,DE40:1,NIKKEI:1,NKY:1,JP225:1,HSI:1,HK50:1,FTSE:1,UK100:1,VIX:1,KOSPI:1,KR200:1,CAC40:1,FR40:1,STOXX50:1,EU50:1,MAG7:1,ASX200:1,AUS200:1,TOPIX:1,NIFTY:1,NIFTY50:1,SENSEX:1,CHINA50:1,CN50:1,USTECH:1,SEMIS:1},
+ FXC='(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY|CNH|CNY|MXN|KRW|SGD|HKD|TRY|ZAR|BRL|INR|SEK|NOK|PLN|DXY)',FXR=new RegExp('^'+FXC+FXC+'?$'),AL={GOLD:'XAU',SILVER:'XAG',PLATINUM:'XPT',PALLADIUM:'XPD',USOIL:'WTI',CL:'WTI',SPX:'SP500',US500:'SP500',NDX:'NAS100',US100:'NAS100',US30:'DOW',DJI:'DOW'};
+function base(n){var b=String(n.indexOf(':')>0?n.split(':')[1]:n).toUpperCase().replace(/[-\/ _]?(USDC|USDT|PERP)$/,'');return AL[b]||b;}
+function cat(n){if(n.indexOf(':')<0)return 'crypto';var b=String(n.split(':')[1]).toUpperCase(),k=base(n);
+  if(CM[b]||CM[k])return 'cmdty';if(IX[b]||IX[k])return 'index';if(FXR.test(b))return 'fx';
+  if(n.indexOf('lt:')===0)return 'crypto';if(wlMeta[k]||wlMeta[b])return 'crypto';return 'stock';}
+window.wlCat=cat;
+/* Hyperliquid first, the same market on Lighter right under it; groups ranked by volume */
+function grp(list){var vol=function(n){return (wlMeta[n]&&wlMeta[n].vol)||0;},rk=function(n){return n.indexOf(':')<0?0:n.indexOf('lt:')===0?2:1;},G={},order=[];
+  list.forEach(function(n){var k=cat(n)+'|'+base(n);if(!G[k]){G[k]=[];order.push(k);}G[k].push(n);});
+  order.forEach(function(k){G[k].sort(function(a,b){return rk(a)-rk(b)||vol(b)-vol(a);});});
+  var gv={};order.forEach(function(k){var a=G[k],h=a.filter(function(n){return rk(n)<2;});gv[k]=Math.max.apply(null,(h.length?h:a).map(vol));});
+  order.sort(function(a,b){return gv[b]-gv[a];});return [].concat.apply([],order.map(function(k){return G[k];}));}
 function names(){var all=(wlAll&&wlAll.length?wlAll.slice():Object.keys(wlMeta));wlPairs.forEach(function(n){if(all.indexOf(n)<0)all.push(n);});return all;}
 function rows(){
   var L=dd.querySelector('.wl-ddl'),ql=q.toLowerCase(),list;
-  if(tab==='fav')list=wlPairs.slice();else{list=names();if(tab==='perps')list=list.filter(function(n){return n.indexOf(':')<0;});if(tab==='hip3')list=list.filter(function(n){return n.indexOf(':')>0&&n.indexOf('lt:')!==0;});if(tab==='lt')list=list.filter(function(n){return n.indexOf('lt:')===0;});
-    list.sort(function(a,b){return((wlMeta[b]&&wlMeta[b].vol)||0)-((wlMeta[a]&&wlMeta[a].vol)||0);});}
+  if(tab==='fav')list=wlPairs.slice();else{list=names();if(tab!=='all')list=list.filter(function(n){return cat(n)===tab;});list=grp(list);}
   if(ql)list=list.filter(function(n){return n.toLowerCase().indexOf(ql)>-1;});
   if(!list.length){L.innerHTML='<div class="wl-ddmt">'+(tab==='fav'&&!ql?'No favorites yet. Tap the star on any market to add it here.':'No markets found.')+'</div>';return;}
-  L.innerHTML=list.map(function(n){var m=wlMeta[n]||{},c=wlChg(n),fav=wlPairs.indexOf(n)>-1,p=n.indexOf(':')>0?n.split(':'):null;
-    return '<div class="wl-ddr'+(n===wlSel?' sel':'')+'" role="option" data-n="'+esc(n)+'"><button type="button" class="wl-star'+(fav?' on':'')+'" data-fv="'+esc(n)+'" aria-label="'+(fav?'Remove from favorites':'Add to favorites')+'">'+WL_STAR+'</button><span><b>'+esc(p?p[1]:n)+'</b>'+(p?'<span class="tag">'+esc(p[0]==='lt'?'Lighter':p[0])+'</span>':'')+'</span><span>'+(m.px?wlFmt(m.px):'—')+'</span><span class="'+(c===null?'':c>=0?'u':'d')+'">'+(c===null?'—':(c>=0?'+':'')+c.toFixed(2)+'%')+'</span><span class="x">'+(isFinite(m.fund)?(m.fund*800).toFixed(4)+'%':'—')+'</span><span class="x">'+cpt(m.vol)+'</span><span class="x">'+cpt(m.oi)+'</span></div>';}).join('');
+  var pb_=null;L.innerHTML=list.map(function(n){var bs=cat(n)+'|'+base(n),sub=tab!=='fav'&&bs===pb_;pb_=bs;var m=wlMeta[n]||{},c=wlChg(n),fav=wlPairs.indexOf(n)>-1,p=n.indexOf(':')>0?n.split(':'):null;
+    return '<div class="wl-ddr'+(n===wlSel?' sel':'')+(sub?' wl-ddsub':'')+'" role="option" data-n="'+esc(n)+'"><button type="button" class="wl-star'+(fav?' on':'')+'" data-fv="'+esc(n)+'" aria-label="'+(fav?'Remove from favorites':'Add to favorites')+'">'+WL_STAR+'</button><span><b>'+esc(p?p[1]:n)+'</b>'+(p?'<span class="tag">'+esc(p[0]==='lt'?'Lighter':p[0])+'</span>':'')+'</span><span>'+(m.px?wlFmt(m.px):'—')+'</span><span class="'+(c===null?'':c>=0?'u':'d')+'">'+(c===null?'—':(c>=0?'+':'')+c.toFixed(2)+'%')+'</span><span class="x">'+(isFinite(m.fund)?(m.fund*800).toFixed(4)+'%':'—')+'</span><span class="x">'+cpt(m.vol)+'</span><span class="x">'+cpt(m.oi)+'</span></div>';}).join('');
 }
 function close(){if(!dd)return;dd.back.remove();dd.remove();dd=null;document.removeEventListener('keydown',key,true);}
 function key(e){if(e.key==='Escape'){e.stopPropagation();close();}}
@@ -9214,7 +9230,7 @@ function open(){
   dd=document.createElement('div');dd.className='wl-dd';dd.setAttribute('role','dialog');dd.setAttribute('aria-label','Markets');dd.back=b;
   tab=wlPairs.length?'fav':'all';q='';
   dd.innerHTML='<div class="wl-ddq"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="wl-ddi" placeholder="Search" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Search markets"></div>'
-   +'<div class="wl-ddt" role="tablist"><button type="button" data-t="fav">Favorites</button><button type="button" data-t="all">All</button><button type="button" data-t="perps">Perps</button><button type="button" data-t="hip3">HIP-3</button>'+(exOn('lighter')?'<button type="button" data-t="lt">Lighter</button>':'')+'</div>'
+   +'<div class="wl-ddt" role="tablist"><button type="button" data-t="fav">Favorites</button><button type="button" data-t="all">All</button><button type="button" data-t="crypto">Crypto</button><button type="button" data-t="stock">Stocks</button><button type="button" data-t="index">Indexes</button><button type="button" data-t="cmdty">Commodities</button><button type="button" data-t="fx">FX</button></div>'
    +'<div class="wl-ddh"><span></span><span>Market</span><span>Last Price</span><span>24h Change</span><span class="x">8h Funding</span><span class="x">Volume</span><span class="x">Open Interest</span></div><div class="wl-ddl" role="listbox"></div><div class="wl-ddf">Tap a market to open its chart. Tap the star to favorite it.</div>';
   document.body.appendChild(b);document.body.appendChild(dd);
   function tabs(){dd.querySelectorAll('.wl-ddt button').forEach(function(x){x.classList.toggle('on',x.dataset.t===tab);});}
