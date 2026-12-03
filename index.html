@@ -2493,6 +2493,7 @@ function pbApply(pb){
     balMode=pb.bal==='closed'?'closed':'live';if(pb.th&&typeof ittApplyTheme==='function')ittApplyTheme(pb.th,true);
     if(pb.wl&&typeof pb.wl==='object'&&!Array.isArray(pb.wl)){const m={};Object.keys(pb.wl).slice(0,50).forEach(k=>{if(typeof pb.wl[k]==='string'&&pb.wl[k].trim())m[k.toLowerCase()]=pb.wl[k].trim().slice(0,30);});walletLabels=m;try{localStorage.setItem('tj2_wallet_labels',JSON.stringify(m));}catch(e){}}
     if(pb.ms&&typeof pb.ms==='object'&&['name','px','chg','fund','vol','oi'].indexOf(pb.ms.k)>=0&&(pb.ms.d===1||pb.ms.d===-1)){try{localStorage.setItem('itt_mk_sort',JSON.stringify({k:pb.ms.k,d:pb.ms.d}));}catch(e){}}
+    if(pb.me&&typeof pb.me.hl==='boolean'&&typeof pb.me.lt==='boolean'&&(pb.me.hl||pb.me.lt)){try{localStorage.setItem('itt_mk_ex',JSON.stringify({hl:pb.me.hl,lt:pb.me.lt}));}catch(e){}}
     if(pb.lk&&typeof pb.lk==='object'&&!Array.isArray(pb.lk)){const m={};Object.keys(pb.lk).slice(0,50).forEach(k=>{if(typeof pb.lk[k]==='string'&&pb.lk[k]&&pb.lk[k].length<=800)m[k.toLowerCase()]=pb.lk[k];});try{localStorage.setItem('tj2_lt_keys',JSON.stringify(m));}catch(e){}}
     if(pb.wx&&typeof pb.wx==='object'&&!Array.isArray(pb.wx)){const m={};Object.keys(pb.wx).slice(0,50).forEach(k=>{if(pb.wx[k]==='hl'||pb.wx[k]==='lt')m[k.toLowerCase()]=pb.wx[k];});try{localStorage.setItem('tj2_wallet_ex',JSON.stringify(m));}catch(e){}}
     psHidden=strs(pb.hp).slice(0,300);
@@ -2506,7 +2507,7 @@ function pbApply(pb){
 let balMode='live';
 let pairAlias={}; // ticker -> combined name (display only; trades keep their own ticker)
 let psHidden=[]; // pairs hidden from the Summary table only (numbers and charts still count them)
-function pbData(){return {notes:playbook,setups:pbSetups,tags:pbTags,descs:pbDescs,tour:tourDone,risk:riskCfg,bal:balMode,th:(typeof ittTheme==='string'?ittTheme:'violet'),hp:psHidden,pa:pairAlias,st:startPref,ql:qlOn,rpt:riskPt,ob:onbState,lay:tdLayout,wl:walletLabels,wx:wxMap(),lk:lkMap(),ms:wlSortGet()};}
+function pbData(){return {notes:playbook,setups:pbSetups,tags:pbTags,descs:pbDescs,tour:tourDone,risk:riskCfg,bal:balMode,th:(typeof ittTheme==='string'?ittTheme:'violet'),hp:psHidden,pa:pairAlias,st:startPref,ql:qlOn,rpt:riskPt,ob:onbState,lay:tdLayout,wl:walletLabels,wx:wxMap(),lk:lkMap(),ms:wlSortGet(),me:wlExGet()};}
 try{pbApply(JSON.parse(localStorage.getItem('tj2_playbook')||'null'));}catch(e){}
 let customPairs=[];
 
@@ -7411,6 +7412,8 @@ var WX_KEY='tj2_wallet_ex';
 function wxMap(){try{return JSON.parse(localStorage.getItem('tj2_wallet_ex')||'{}')||{};}catch(e){return {};}}
 function wxGet(w){var v=wxMap()[String(w).toLowerCase()];return v==='hl'||v==='lt'?v:'both';}
 function wxSet(w,v){var m=wxMap();if(v==='hl'||v==='lt')m[String(w).toLowerCase()]=v;else delete m[String(w).toLowerCase()];safeSetItem('tj2_wallet_ex',JSON.stringify(m));try{pbPersist();}catch(e){}}
+function wlExGet(){try{var o=JSON.parse(localStorage.getItem('itt_mk_ex')||'null');if(o&&typeof o.hl==='boolean'&&typeof o.lt==='boolean'&&(o.hl||o.lt))return o;}catch(e){}return {hl:true,lt:true};}
+function wlExSet(o){try{localStorage.setItem('itt_mk_ex',JSON.stringify(o));}catch(e){}try{pbPersist();}catch(e){}}
 function wlSortGet(){try{var o=JSON.parse(localStorage.getItem('itt_mk_sort')||'null');if(o&&['name','px','chg','fund','vol','oi'].indexOf(o.k)>=0&&(o.d===1||o.d===-1))return o;}catch(e){}return {k:'vol',d:-1};}
 function wlSortSet(k,d){try{localStorage.setItem('itt_mk_sort',JSON.stringify({k:k,d:d}));}catch(e){}try{pbPersist();}catch(e){}}
 function lkMap(){try{return JSON.parse(localStorage.getItem('tj2_lt_keys')||'{}')||{};}catch(e){return {};}}
@@ -9192,6 +9195,7 @@ body.dark .wl-ddf{border-color:#1a222b}
  .wl-ddh,.wl-ddr{grid-template-columns:28px minmax(0,1.5fr) 1fr 1fr}
  .wl-ddh .x,.wl-ddr .x{display:none}
 }
+.wl-ddx{display:inline-flex;gap:4px;margin-left:auto;flex:none}.wl-ddx button{min-width:44px;height:30px;padding:0 10px;border-radius:8px;border:1px solid rgba(127,140,155,.45);background:transparent;color:inherit;font:inherit;font-size:.78rem;font-weight:700;letter-spacing:.04em;cursor:pointer;opacity:.45;text-decoration:line-through}.wl-ddx button.on{opacity:1;text-decoration:none;border-color:#2b9be0;color:#2b9be0}
 .wl-ddh [data-s]{cursor:pointer;user-select:none}.wl-ddh [data-s]:hover{color:inherit;opacity:1}.wl-ddh [data-s].on{color:#2b9be0;opacity:1}.wl-ddh [data-s]::after{content:attr(data-arr);font-size:.75em}
 .wl-ddt{flex:none;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}.wl-ddt::-webkit-scrollbar{display:none}.wl-ddt button{flex:0 0 auto;white-space:nowrap}
 </style>
@@ -9227,6 +9231,7 @@ function names(){var all=(wlAll&&wlAll.length?wlAll.slice():Object.keys(wlMeta))
 function rows(){
   var L=dd.querySelector('.wl-ddl'),ql=q.toLowerCase(),list;
   if(tab==='fav')list=wlPairs.slice().sort(cmp);else{list=names();if(tab!=='all')list=list.filter(function(n){return cat(n)===tab;});list=grp(list);}
+  var EX=wlExGet();if(!EX.hl||!EX.lt)list=list.filter(function(n){return n.indexOf('lt:')===0?EX.lt:EX.hl;});
   if(ql)list=list.filter(function(n){return n.toLowerCase().indexOf(ql)>-1;});
   if(!list.length){L.innerHTML='<div class="wl-ddmt">'+(tab==='fav'&&!ql?'No favorites yet. Tap the star on any market to add it here.':'No markets found.')+'</div>';return;}
   var pb_=null;L.innerHTML=list.map(function(n){var bs=cat(n)+'|'+base(n),sub=tab!=='fav'&&bs===pb_;pb_=bs;var m=wlMeta[n]||{},c=wlChg(n),fav=wlPairs.indexOf(n)>-1,p=n.indexOf(':')>0?n.split(':'):null;
@@ -9239,15 +9244,17 @@ function open(){
   var b=document.createElement('div');b.className='wl-ddb';
   dd=document.createElement('div');dd.className='wl-dd';dd.setAttribute('role','dialog');dd.setAttribute('aria-label','Markets');dd.back=b;
   tab=wlPairs.length?'fav':'all';q='';
-  dd.innerHTML='<div class="wl-ddq"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="wl-ddi" placeholder="Search" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Search markets"></div>'
+  dd.innerHTML='<div class="wl-ddq"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="wl-ddi" placeholder="Search" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Search markets"><span class="wl-ddx" role="group" aria-label="Show exchanges"><button type="button" data-x="hl" title="Show or hide Hyperliquid markets">HL</button><button type="button" data-x="lt" title="Show or hide Lighter markets">LIT</button></span></div>'
    +'<div class="wl-ddt" role="tablist"><button type="button" data-t="fav">Favorites</button><button type="button" data-t="all">All</button><button type="button" data-t="crypto">Crypto</button><button type="button" data-t="stock">Stocks</button><button type="button" data-t="index">Indexes</button><button type="button" data-t="cmdty">Commodities</button><button type="button" data-t="fx">FX</button></div>'
    +'<div class="wl-ddh"><span></span><span data-s="name">Market</span><span data-s="px">Last Price</span><span data-s="chg">24h Change</span><span class="x" data-s="fund">8h Funding</span><span class="x" data-s="vol">Volume</span><span class="x" data-s="oi">Open Interest</span></div><div class="wl-ddl" role="listbox"></div><div class="wl-ddf">Tap a market to open its chart. Tap the star to favorite it.</div>';
   document.body.appendChild(b);document.body.appendChild(dd);
   function tabs(){dd.querySelectorAll('.wl-ddt button').forEach(function(x){x.classList.toggle('on',x.dataset.t===tab);});}
   function heads(){var S=wlSortGet();dd.querySelectorAll('.wl-ddh [data-s]').forEach(function(h){var on=h.dataset.s===S.k;h.classList.toggle('on',on);h.setAttribute('data-arr',on?(S.d>0?' ▲':' ▼'):'');h.setAttribute('aria-sort',on?(S.d>0?'ascending':'descending'):'none');});}
-  tabs();heads();rows();
+  function exb(){var E=wlExGet();dd.querySelectorAll('.wl-ddx button').forEach(function(x){var on=E[x.dataset.x];x.classList.toggle('on',on);x.setAttribute('aria-pressed',on);});}
+  tabs();heads();exb();rows();
   dd.addEventListener('click',function(e){
     var t=e.target.closest('.wl-ddt button');if(t){tab=t.dataset.t;tabs();rows();return;}
+    var xb=e.target.closest('.wl-ddx button');if(xb){var E=wlExGet(),k=xb.dataset.x,o2=k==='hl'?'lt':'hl';E[k]=!E[k];if(!E[k]&&!E[o2])E[o2]=true;wlExSet(E);exb();rows();return;}
     var hs=e.target.closest('.wl-ddh [data-s]');if(hs){var S=wlSortGet(),k=hs.dataset.s;wlSortSet(k,S.k===k?-S.d:(k==='name'?1:-1));heads();rows();return;}
     var f=e.target.closest('[data-fv]');if(f){e.stopPropagation();wlFav(f.dataset.fv);return;}
     var r=e.target.closest('.wl-ddr');if(r){var n=r.dataset.n;close();wlSelect(n);wlRefresh();}
