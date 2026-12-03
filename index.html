@@ -2302,28 +2302,6 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
         </div>
         <div class="hl-recon" id="hl-recon" style="margin:14px 0 0" title="Journal total vs your real account value"></div>
       </div>
-
-      <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
-        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Daily workflow</div>
-        <label for="set-start" style="display:block;font-size:0.82rem;color:#5b6b7a;margin-bottom:6px">Open the app on</label>
-        <select id="set-start" class="pf-sel" style="max-width:none;width:100%;min-height:44px;margin-bottom:14px" onchange="setStartPref(this.value)">
-          <option value="last">The last screen I used</option><option value="today">Overview</option><option value="calendar">Calendar</option><option value="watchlist">Watchlist</option><option value="quarterly">Performance</option><option value="playbook">Playbook</option>
-        </select>
-        <label for="set-rpt" style="display:block;font-size:0.82rem;color:#5b6b7a;margin-bottom:6px">Risk per trade, % of balance. The position tool uses it to size your trade.</label>
-        <input type="number" id="set-rpt" min="0" max="100" step="any" inputmode="decimal" placeholder="e.g. 1" onchange="setRiskPt(this.value)" style="width:130px;min-height:44px;padding:8px 10px;border:1px solid #c4ced4;border-radius:8px;font-size:0.9rem;font-family:inherit;margin-bottom:14px">
-        <label style="display:flex;align-items:center;gap:10px;font-size:0.86rem;cursor:pointer;min-height:44px"><input type="checkbox" id="set-ql" onchange="setQl(this.checked)" style="width:18px;height:18px;accent-color:#0077c0"> Show quick links</label>
-      </div>
-
-      <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
-        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Backup</div>
-        <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:14px;line-height:1.5">Export every trade and your settings to a JSON file, or import one. Importing adds trades that are not already here and never deletes anything.</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="wl-btn" onclick="jrExport()" style="width:auto;padding:10px 16px">Export JSON</button><button type="button" class="wl-btn" onclick="document.getElementById('jr-import-file').click()" style="width:auto;padding:10px 16px">Import JSON</button><input type="file" id="jr-import-file" accept="application/json,.json" style="display:none" onchange="jrImport(this)"></div>
-      </div>
-      <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
-        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Theme</div>
-        <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:14px;line-height:1.5">Pick your accent color. It works in light and dark mode, and the tab icon follows it.</div>
-        <div id="itt-theme-row" style="display:flex;gap:10px;flex-wrap:wrap"></div>
-      </div>
       <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
         <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Balance</div>
         <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:14px;line-height:1.5">Choose what your balance at the top shows while a trade is open.</div>
@@ -2332,7 +2310,6 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
         <div style="font-size:0.82rem;color:#5b6b7a;margin:14px 0 10px;line-height:1.5">Tap your balance at the top to hide or show it. This hides only the balance.</div>
         <button type="button" class="wl-btn" onclick="editStartingBalance()" style="width:auto;padding:10px 16px">Set balance manually</button>
       </div>
-
       <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
         <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Daily max loss</div>
         <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:14px;line-height:1.5">Set the most you are willing to lose in a day. The calendar outlines any day you went past it and counts how many trading days you stayed within it. Percent is measured against your balance at the start of that day.</div>
@@ -2344,12 +2321,15 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
         </div>
         <div id="risk-msg" style="font-size:0.8rem;color:#5b6b7a;margin-top:10px"></div>
       </div>
-
       <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
-        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Tab order</div>
-        <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:10px;line-height:1.5">Put your tabs in the order you use them. Sync always stays at the end.</div>
-        <div id="nav-order-list" class="nav-order"></div>
-        <button type="button" class="nav-order-reset" onclick="navOrderReset()">Reset to default</button>
+        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Daily workflow</div>
+        <label for="set-start" style="display:block;font-size:0.82rem;color:#5b6b7a;margin-bottom:6px">Open the app on</label>
+        <select id="set-start" class="pf-sel" style="max-width:none;width:100%;min-height:44px;margin-bottom:14px" onchange="setStartPref(this.value)">
+          <option value="last">The last screen I used</option><option value="today">Overview</option><option value="calendar">Calendar</option><option value="watchlist">Watchlist</option><option value="quarterly">Performance</option><option value="playbook">Playbook</option>
+        </select>
+        <label for="set-rpt" style="display:block;font-size:0.82rem;color:#5b6b7a;margin-bottom:6px">Risk per trade, % of balance. The position tool uses it to size your trade.</label>
+        <input type="number" id="set-rpt" min="0" max="100" step="any" inputmode="decimal" placeholder="e.g. 1" onchange="setRiskPt(this.value)" style="width:130px;min-height:44px;padding:8px 10px;border:1px solid #c4ced4;border-radius:8px;font-size:0.9rem;font-family:inherit;margin-bottom:14px">
+        <label style="display:flex;align-items:center;gap:10px;font-size:0.86rem;cursor:pointer;min-height:44px"><input type="checkbox" id="set-ql" onchange="setQl(this.checked)" style="width:18px;height:18px;accent-color:#0077c0"> Show quick links</label>
       </div>
       <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
         <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Quick links</div>
@@ -2370,15 +2350,29 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
         <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Your plan</div>
         <div id="plan-card-body"></div>
       </div>
-
       <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
         <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:10px">Account</div>
         <div style="font-size:0.9rem;color:#0b0f14">Signed in as</div>
         <div id="settings-account" style="font-size:1.05rem;font-weight:600;color:#0b0f14;margin-top:2px">—</div>
         <button onclick="tourReplay()" style="margin-top:14px;margin-right:8px;background:#fff;color:#0b0f14;border:1px solid #c4ced4;border-radius:8px;padding:9px 16px;font-size:0.85rem;font-weight:600;cursor:pointer;font-family:inherit">Replay tour</button><button onclick="doLogout()" style="margin-top:14px;background:#fff;color:#0b0f14;border:1px solid #c4ced4;border-radius:8px;padding:9px 16px;font-size:0.85rem;font-weight:600;cursor:pointer;font-family:inherit">Sign out</button>
       </div>
-
-      <div id="csv-card" style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin:16px 0">
+      <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
+        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Theme</div>
+        <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:14px;line-height:1.5">Pick your accent color. It works in light and dark mode, and the tab icon follows it.</div>
+        <div id="itt-theme-row" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+      </div>
+      <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
+        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Tab order</div>
+        <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:10px;line-height:1.5">Put your tabs in the order you use them. Sync always stays at the end.</div>
+        <div id="nav-order-list" class="nav-order"></div>
+        <button type="button" class="nav-order-reset" onclick="navOrderReset()">Reset to default</button>
+      </div>
+      <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
+        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Backup</div>
+        <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:14px;line-height:1.5">Export every trade and your settings to a JSON file, or import one. Importing adds trades that are not already here and never deletes anything.</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="wl-btn" onclick="jrExport()" style="width:auto;padding:10px 16px">Export JSON</button><button type="button" class="wl-btn" onclick="document.getElementById('jr-import-file').click()" style="width:auto;padding:10px 16px">Import JSON</button><input type="file" id="jr-import-file" accept="application/json,.json" style="display:none" onchange="jrImport(this)"></div>
+      </div>
+      <div id="csv-card" style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px;margin-bottom:16px">
         <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Import trades</div>
         <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:14px;line-height:1.5">Bring your history from another journal or a spreadsheet. Upload a CSV file with a date, a symbol and a P&amp;L column. Your existing trades are kept.</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
@@ -2388,7 +2382,6 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
         </div>
         <div id="csv-status" role="status" style="font-size:0.82rem;color:#5b6b7a;margin-top:10px;min-height:1.2em"></div>
       </div>
-
       <div style="background:#fff;border:1px solid #dde5ec;border-radius:14px;padding:20px">
         <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Archive Trades</div>
         <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:16px;line-height:1.5">Hide a date range of trades from the calendar, performance, and stats. Archived trades are <b>not deleted</b> — they stay in the database and in every backup, and you can unhide them anytime.</div>
@@ -2416,8 +2409,7 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
           </label>
         </div>
       </div>
-
-      <div id="owner-json-card" style="display:none;background:#fff;border:1px dashed #0077c0;border-radius:14px;padding:20px;margin:16px 0">
+      <div id="owner-json-card" style="display:none;background:#fff;border:1px dashed #0077c0;border-radius:14px;padding:20px;margin-bottom:16px">
         <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#0077c0;font-weight:600;margin-bottom:6px">Owner tools</div>
         <div style="font-size:0.82rem;color:#5b6b7a;margin-bottom:14px;line-height:1.5">Only the owner account sees this. Import a backup file from your personal journal, or download this journal as a backup. Imported trades are added, and trades already here are skipped.</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
