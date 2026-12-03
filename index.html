@@ -9204,10 +9204,15 @@ window.wlFav=function(n){var i=wlPairs.indexOf(n);if(i>-1){wlPairs.splice(i,1);}
 var CM={XAU:1,GOLD:1,XAG:1,SILVER:1,XPT:1,PLATINUM:1,XPD:1,PALLADIUM:1,CL:1,WTI:1,USOIL:1,UKOIL:1,BRENT:1,OIL:1,CRUDE:1,NATGAS:1,NG:1,COPPER:1,HG:1,URANIUM:1,CORN:1,WHEAT:1,SOY:1,SOYBEAN:1,COCOA:1,COFFEE:1,SUGAR:1,COTTON:1,LUMBER:1,ALUMINUM:1,ALUMINIUM:1},
  IX={XYZ100:1,SP500:1,SPX:1,US500:1,NDX:1,NAS100:1,US100:1,NASDAQ:1,DJI:1,DOW:1,US30:1,RUT:1,US2000:1,RUSSELL:1,DAX:1,GER40:1,DE40:1,NIKKEI:1,NKY:1,JP225:1,HSI:1,HK50:1,FTSE:1,UK100:1,VIX:1,KOSPI:1,KR200:1,CAC40:1,FR40:1,STOXX50:1,EU50:1,MAG7:1,ASX200:1,AUS200:1,TOPIX:1,NIFTY:1,NIFTY50:1,SENSEX:1,CHINA50:1,CN50:1,USTECH:1,SEMIS:1},
  FXC='(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY|CNH|CNY|MXN|KRW|SGD|HKD|TRY|ZAR|BRL|INR|SEK|NOK|PLN|DXY)',FXR=new RegExp('^'+FXC+FXC+'?$'),AL={GOLD:'XAU',SILVER:'XAG',PLATINUM:'XPT',PALLADIUM:'XPD',USOIL:'WTI',CL:'WTI',SPX:'SP500',US500:'SP500',NDX:'NAS100',US100:'NAS100',US30:'DOW',DJI:'DOW'};
+var ST={};('AAPL MSFT NVDA TSLA AMZN GOOGL GOOG META NFLX AMD INTC COIN MSTR HOOD PLTR CRCL BABA ORCL AVGO TSM SMCI MU ARM SNOW UBER SHOP PYPL SQ XYZ GME AMC IBM DIS NKE JPM GS BAC WFC C V MA WMT COST KO PEP BRK BRKB LLY NVO ASML SOXL TQQQ SQQQ SPY QQQ IWM SKHX SMSN HYUNDAI TCEHY JD PDD NIO BIDU RIVN LCID SNAP PINS RDDT DJT TMUS T VZ XOM CVX BA CAT GE F GM ADBE CRM NOW INTU QCOM TXN AMAT LRCX KLAC MRVL CSCO DELL HPE ANET PANW CRWD ZS NET DDOG MDB ABNB DASH RBLX U SPOT SE MELI CVNA AFRM SOFI UPST MARA RIOT CLSK HUT IREN CORZ WULF BITF CIFR GLXY BMNR SBET ETHZ NBIS CRWV OKLO SMR NNE IONQ RGTI QBTS QUBT ASTS RKLB LUNR ACHR JOBY HIMS TEM APP AXON TTD ROKU ZM DOCU TWLO OPEN BYND UNH PFE MRK ABBV JNJ AZN NVAX MRNA').split(' ').forEach(function(x){ST[x]=1;});
 function base(n){var b=String(n.indexOf(':')>0?n.split(':')[1]:n).toUpperCase().replace(/[-\/ _]?(USDC|USDT|PERP)$/,'');return AL[b]||b;}
 function cat(n){if(n.indexOf(':')<0)return 'crypto';var b=String(n.split(':')[1]).toUpperCase(),k=base(n);
   if(CM[b]||CM[k])return 'cmdty';if(IX[b]||IX[k])return 'index';if(FXR.test(b))return 'fx';
-  if(n.indexOf('lt:')===0)return 'crypto';if(wlMeta[k]||wlMeta[b])return 'crypto';return 'stock';}
+  if(wlMeta[k]||wlMeta[b])return 'crypto';
+  if(n.indexOf('lt:')===0){/* a Lighter market follows the same market on Hyperliquid's HIP-3 dexes, then the stock list */
+    var hit=Object.keys(wlMeta).find(function(x){return x.indexOf(':')>0&&x.indexOf('lt:')!==0&&base(x)===k;});
+    if(hit)return cat(hit);return ST[k]||ST[b]?'stock':'crypto';}
+  return 'stock';}
 window.wlCat=cat;
 /* Hyperliquid first, the same market on Lighter right under it; groups ranked by volume */
 function sv(n,k){var m=wlMeta[n]||{};if(k==='name')return String(n.indexOf(':')>0?n.split(':')[1]:n).toUpperCase();var v=k==='chg'?wlChg(n):m[k];return isFinite(v)?+v:null;}
