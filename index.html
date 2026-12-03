@@ -2492,6 +2492,7 @@ function pbApply(pb){
   if(pb&&typeof pb==='object'){startPref=typeof pb.st==='string'?pb.st:'';tdLayout=Array.isArray(pb.lay)?pb.lay:[];if(typeof tdApplyLayout==='function'&&document.getElementById('td-grid'))try{tdApplyLayout();}catch(e){}if(pb.ob&&typeof pb.ob==='object'&&(+pb.ob.s||0)>=onbState.s)onbState={s:+pb.ob.s||0,x:pb.ob.x?1:0,d:pb.ob.d?1:0};qlOn=pb.ql!==false;riskPt=parseFloat(pb.rpt)>0?parseFloat(pb.rpt):0;applyQl();playbook=Array.isArray(pb.notes)?pb.notes:[];tourDone=pb.tour===true;
     balMode=pb.bal==='closed'?'closed':'live';if(pb.th&&typeof ittApplyTheme==='function')ittApplyTheme(pb.th,true);
     if(pb.wl&&typeof pb.wl==='object'&&!Array.isArray(pb.wl)){const m={};Object.keys(pb.wl).slice(0,50).forEach(k=>{if(typeof pb.wl[k]==='string'&&pb.wl[k].trim())m[k.toLowerCase()]=pb.wl[k].trim().slice(0,30);});walletLabels=m;try{localStorage.setItem('tj2_wallet_labels',JSON.stringify(m));}catch(e){}}
+    if(pb.ms&&typeof pb.ms==='object'&&['name','px','chg','fund','vol','oi'].indexOf(pb.ms.k)>=0&&(pb.ms.d===1||pb.ms.d===-1)){try{localStorage.setItem('itt_mk_sort',JSON.stringify({k:pb.ms.k,d:pb.ms.d}));}catch(e){}}
     if(pb.lk&&typeof pb.lk==='object'&&!Array.isArray(pb.lk)){const m={};Object.keys(pb.lk).slice(0,50).forEach(k=>{if(typeof pb.lk[k]==='string'&&pb.lk[k]&&pb.lk[k].length<=800)m[k.toLowerCase()]=pb.lk[k];});try{localStorage.setItem('tj2_lt_keys',JSON.stringify(m));}catch(e){}}
     if(pb.wx&&typeof pb.wx==='object'&&!Array.isArray(pb.wx)){const m={};Object.keys(pb.wx).slice(0,50).forEach(k=>{if(pb.wx[k]==='hl'||pb.wx[k]==='lt')m[k.toLowerCase()]=pb.wx[k];});try{localStorage.setItem('tj2_wallet_ex',JSON.stringify(m));}catch(e){}}
     psHidden=strs(pb.hp).slice(0,300);
@@ -2505,7 +2506,7 @@ function pbApply(pb){
 let balMode='live';
 let pairAlias={}; // ticker -> combined name (display only; trades keep their own ticker)
 let psHidden=[]; // pairs hidden from the Summary table only (numbers and charts still count them)
-function pbData(){return {notes:playbook,setups:pbSetups,tags:pbTags,descs:pbDescs,tour:tourDone,risk:riskCfg,bal:balMode,th:(typeof ittTheme==='string'?ittTheme:'violet'),hp:psHidden,pa:pairAlias,st:startPref,ql:qlOn,rpt:riskPt,ob:onbState,lay:tdLayout,wl:walletLabels,wx:wxMap(),lk:lkMap()};}
+function pbData(){return {notes:playbook,setups:pbSetups,tags:pbTags,descs:pbDescs,tour:tourDone,risk:riskCfg,bal:balMode,th:(typeof ittTheme==='string'?ittTheme:'violet'),hp:psHidden,pa:pairAlias,st:startPref,ql:qlOn,rpt:riskPt,ob:onbState,lay:tdLayout,wl:walletLabels,wx:wxMap(),lk:lkMap(),ms:wlSortGet()};}
 try{pbApply(JSON.parse(localStorage.getItem('tj2_playbook')||'null'));}catch(e){}
 let customPairs=[];
 
@@ -7410,6 +7411,8 @@ var WX_KEY='tj2_wallet_ex';
 function wxMap(){try{return JSON.parse(localStorage.getItem('tj2_wallet_ex')||'{}')||{};}catch(e){return {};}}
 function wxGet(w){var v=wxMap()[String(w).toLowerCase()];return v==='hl'||v==='lt'?v:'both';}
 function wxSet(w,v){var m=wxMap();if(v==='hl'||v==='lt')m[String(w).toLowerCase()]=v;else delete m[String(w).toLowerCase()];safeSetItem('tj2_wallet_ex',JSON.stringify(m));try{pbPersist();}catch(e){}}
+function wlSortGet(){try{var o=JSON.parse(localStorage.getItem('itt_mk_sort')||'null');if(o&&['name','px','chg','fund','vol','oi'].indexOf(o.k)>=0&&(o.d===1||o.d===-1))return o;}catch(e){}return {k:'vol',d:-1};}
+function wlSortSet(k,d){try{localStorage.setItem('itt_mk_sort',JSON.stringify({k:k,d:d}));}catch(e){}try{pbPersist();}catch(e){}}
 function lkMap(){try{return JSON.parse(localStorage.getItem('tj2_lt_keys')||'{}')||{};}catch(e){return {};}}
 function lkGet(w){return lkMap()[String(w).toLowerCase()]||'';}
 function lkSet(w,v){var m=lkMap(),k=String(w).toLowerCase();if(v)m[k]=v;else delete m[k];safeSetItem('tj2_lt_keys',JSON.stringify(m));try{Object.keys(ltSnapCache).forEach(function(x){delete ltSnapCache[x];});}catch(e){}try{pbPersist();}catch(e){}}
@@ -9189,8 +9192,7 @@ body.dark .wl-ddf{border-color:#1a222b}
  .wl-ddh,.wl-ddr{grid-template-columns:28px minmax(0,1.5fr) 1fr 1fr}
  .wl-ddh .x,.wl-ddr .x{display:none}
 }
-.wl-ddr.wl-ddsub>span:nth-child(2){padding-left:14px;position:relative}
-.wl-ddr.wl-ddsub>span:nth-child(2)::before{content:'';position:absolute;left:3px;top:50%;width:7px;height:1px;background:currentColor;opacity:.35}
+.wl-ddh [data-s]{cursor:pointer;user-select:none}.wl-ddh [data-s]:hover{color:inherit;opacity:1}.wl-ddh [data-s].on{color:#2b9be0;opacity:1}.wl-ddh [data-s]::after{content:attr(data-arr);font-size:.75em}
 .wl-ddt{flex:none;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}.wl-ddt::-webkit-scrollbar{display:none}.wl-ddt button{flex:0 0 auto;white-space:nowrap}
 </style>
 <script>
@@ -9208,19 +9210,22 @@ function cat(n){if(n.indexOf(':')<0)return 'crypto';var b=String(n.split(':')[1]
   if(n.indexOf('lt:')===0)return 'crypto';if(wlMeta[k]||wlMeta[b])return 'crypto';return 'stock';}
 window.wlCat=cat;
 /* Hyperliquid first, the same market on Lighter right under it; groups ranked by volume */
+function sv(n,k){var m=wlMeta[n]||{};if(k==='name')return String(n.indexOf(':')>0?n.split(':')[1]:n).toUpperCase();var v=k==='chg'?wlChg(n):m[k];return isFinite(v)?+v:null;}
+function cmp(a,b){var S=wlSortGet(),x=sv(a,S.k),y=sv(b,S.k);if(x===null&&y===null)return 0;if(x===null)return 1;if(y===null)return -1;
+  if(S.k==='name')return S.d*String(x).localeCompare(String(y));return S.d*(x-y);}
 function grp(list){var vol=function(n){return (wlMeta[n]&&wlMeta[n].vol)||0;},rk=function(n){return n.indexOf(':')<0?0:n.indexOf('lt:')===0?2:1;},G={},order=[];
   list.forEach(function(n){var k=cat(n)+'|'+base(n);if(!G[k]){G[k]=[];order.push(k);}G[k].push(n);});
   order.forEach(function(k){G[k].sort(function(a,b){return rk(a)-rk(b)||vol(b)-vol(a);});});
-  var gv={};order.forEach(function(k){var a=G[k],h=a.filter(function(n){return rk(n)<2;});gv[k]=Math.max.apply(null,(h.length?h:a).map(vol));});
-  order.sort(function(a,b){return gv[b]-gv[a];});return [].concat.apply([],order.map(function(k){return G[k];}));}
+  var rep_={};order.forEach(function(k){rep_[k]=G[k][0];});
+  order.sort(function(a,b){return cmp(rep_[a],rep_[b])||vol(rep_[b])-vol(rep_[a]);});return [].concat.apply([],order.map(function(k){return G[k];}));}
 function names(){var all=(wlAll&&wlAll.length?wlAll.slice():Object.keys(wlMeta));wlPairs.forEach(function(n){if(all.indexOf(n)<0)all.push(n);});return all;}
 function rows(){
   var L=dd.querySelector('.wl-ddl'),ql=q.toLowerCase(),list;
-  if(tab==='fav')list=wlPairs.slice();else{list=names();if(tab!=='all')list=list.filter(function(n){return cat(n)===tab;});list=grp(list);}
+  if(tab==='fav')list=wlPairs.slice().sort(cmp);else{list=names();if(tab!=='all')list=list.filter(function(n){return cat(n)===tab;});list=grp(list);}
   if(ql)list=list.filter(function(n){return n.toLowerCase().indexOf(ql)>-1;});
   if(!list.length){L.innerHTML='<div class="wl-ddmt">'+(tab==='fav'&&!ql?'No favorites yet. Tap the star on any market to add it here.':'No markets found.')+'</div>';return;}
   var pb_=null;L.innerHTML=list.map(function(n){var bs=cat(n)+'|'+base(n),sub=tab!=='fav'&&bs===pb_;pb_=bs;var m=wlMeta[n]||{},c=wlChg(n),fav=wlPairs.indexOf(n)>-1,p=n.indexOf(':')>0?n.split(':'):null;
-    return '<div class="wl-ddr'+(n===wlSel?' sel':'')+(sub?' wl-ddsub':'')+'" role="option" data-n="'+esc(n)+'"><button type="button" class="wl-star'+(fav?' on':'')+'" data-fv="'+esc(n)+'" aria-label="'+(fav?'Remove from favorites':'Add to favorites')+'">'+WL_STAR+'</button><span><b>'+esc(p?p[1]:n)+'</b>'+(p?'<span class="tag">'+esc(p[0]==='lt'?'Lighter':p[0])+'</span>':'')+'</span><span>'+(m.px?wlFmt(m.px):'—')+'</span><span class="'+(c===null?'':c>=0?'u':'d')+'">'+(c===null?'—':(c>=0?'+':'')+c.toFixed(2)+'%')+'</span><span class="x">'+(isFinite(m.fund)?(m.fund*800).toFixed(4)+'%':'—')+'</span><span class="x">'+cpt(m.vol)+'</span><span class="x">'+cpt(m.oi)+'</span></div>';}).join('');
+    return '<div class="wl-ddr'+(n===wlSel?' sel':'')+(sub?' wl-ddsub':'')+'" role="option" data-n="'+esc(n)+'"><button type="button" class="wl-star'+(fav?' on':'')+'" data-fv="'+esc(n)+'" aria-label="'+(fav?'Remove from favorites':'Add to favorites')+'">'+WL_STAR+'</button><span><b>'+esc(p?p[1]:n)+'</b><span class="tag">'+esc(p?(p[0]==='lt'?'LIT':p[0]):'HL')+'</span></span><span>'+(m.px?wlFmt(m.px):'—')+'</span><span class="'+(c===null?'':c>=0?'u':'d')+'">'+(c===null?'—':(c>=0?'+':'')+c.toFixed(2)+'%')+'</span><span class="x">'+(isFinite(m.fund)?(m.fund*800).toFixed(4)+'%':'—')+'</span><span class="x">'+cpt(m.vol)+'</span><span class="x">'+cpt(m.oi)+'</span></div>';}).join('');
 }
 function close(){if(!dd)return;dd.back.remove();dd.remove();dd=null;document.removeEventListener('keydown',key,true);}
 function key(e){if(e.key==='Escape'){e.stopPropagation();close();}}
@@ -9231,12 +9236,14 @@ function open(){
   tab=wlPairs.length?'fav':'all';q='';
   dd.innerHTML='<div class="wl-ddq"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="wl-ddi" placeholder="Search" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Search markets"></div>'
    +'<div class="wl-ddt" role="tablist"><button type="button" data-t="fav">Favorites</button><button type="button" data-t="all">All</button><button type="button" data-t="crypto">Crypto</button><button type="button" data-t="stock">Stocks</button><button type="button" data-t="index">Indexes</button><button type="button" data-t="cmdty">Commodities</button><button type="button" data-t="fx">FX</button></div>'
-   +'<div class="wl-ddh"><span></span><span>Market</span><span>Last Price</span><span>24h Change</span><span class="x">8h Funding</span><span class="x">Volume</span><span class="x">Open Interest</span></div><div class="wl-ddl" role="listbox"></div><div class="wl-ddf">Tap a market to open its chart. Tap the star to favorite it.</div>';
+   +'<div class="wl-ddh"><span></span><span data-s="name">Market</span><span data-s="px">Last Price</span><span data-s="chg">24h Change</span><span class="x" data-s="fund">8h Funding</span><span class="x" data-s="vol">Volume</span><span class="x" data-s="oi">Open Interest</span></div><div class="wl-ddl" role="listbox"></div><div class="wl-ddf">Tap a market to open its chart. Tap the star to favorite it.</div>';
   document.body.appendChild(b);document.body.appendChild(dd);
   function tabs(){dd.querySelectorAll('.wl-ddt button').forEach(function(x){x.classList.toggle('on',x.dataset.t===tab);});}
-  tabs();rows();
+  function heads(){var S=wlSortGet();dd.querySelectorAll('.wl-ddh [data-s]').forEach(function(h){var on=h.dataset.s===S.k;h.classList.toggle('on',on);h.setAttribute('data-arr',on?(S.d>0?' ▲':' ▼'):'');h.setAttribute('aria-sort',on?(S.d>0?'ascending':'descending'):'none');});}
+  tabs();heads();rows();
   dd.addEventListener('click',function(e){
     var t=e.target.closest('.wl-ddt button');if(t){tab=t.dataset.t;tabs();rows();return;}
+    var hs=e.target.closest('.wl-ddh [data-s]');if(hs){var S=wlSortGet(),k=hs.dataset.s;wlSortSet(k,S.k===k?-S.d:(k==='name'?1:-1));heads();rows();return;}
     var f=e.target.closest('[data-fv]');if(f){e.stopPropagation();wlFav(f.dataset.fv);return;}
     var r=e.target.closest('.wl-ddr');if(r){var n=r.dataset.n;close();wlSelect(n);wlRefresh();}
   });
