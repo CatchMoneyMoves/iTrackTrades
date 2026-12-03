@@ -3513,13 +3513,26 @@ async function icRemoteSave(coin,d){
     if(r.error)icRemoteErr(r.error);}catch(e){}
 }
 async function icLtRaw(id,base,start,end,biv){
-  var cb=Math.min(5000,Math.ceil((end-start)/biv)+5);
-  var one=async function(a,b,n){var last=null;for(var pi=0;pi<2;pi++){var path=pi===0?'/api/v1/candlesticks':'/api/v1/candles';try{var r=await fetch(LT_API+path+'?market_id='+id+'&resolution='+base+'&start_timestamp='+Math.floor(a)+'&end_timestamp='+Math.floor(b)+'&count_back='+n);if(!r.ok){last=new Error('candles http '+r.status);continue;}var j=await r.json();var arr=j.candlesticks||j.candles||j.c||j.data||[];if(Array.isArray(arr)&&arr.length)return arr;last=new Error('candles empty');}catch(e){last=e;}}throw (last||new Error('candles failed'));};
-  var cb2=Math.min(cb,500),cb3=Math.min(cb,60),V=[[start,end,cb],[start/1000,end/1000,cb],[0,end,cb],[0,end/1000,cb],[start,end,cb2],[start/1000,end/1000,cb2],[0,end,cb2],[0,end/1000,cb2],[end-biv*cb3,end,cb3],[(end-biv*cb3)/1000,end/1000,cb3]];
-  var raw=[],lastErr=null,key='LT_CV_'+base,k0=window[key]!=null?window[key]:0,order=[];order.push(k0);for(var q=0;q<V.length;q++)if(q!==k0)order.push(q);
-  for(var oi=0;oi<order.length&&!raw.length;oi++){try{var got=await one(V[order[oi]][0],V[order[oi]][1],V[order[oi]][2]);if(got.length){raw=got;window[key]=order[oi];}}catch(e){lastErr=e;}}
-  if(!raw.length)throw (lastErr||new Error('no Lighter candles'));
-  return raw.map(function(c){var t=+(c.timestamp!=null?c.timestamp:c.t);if(t<1e11)t*=1000;return {t:t,o:+(c.open!=null?c.open:c.o),h:+(c.high!=null?c.high:c.h),l:+(c.low!=null?c.low:c.l),c:+(c.close!=null?c.close:c.c),v:+(c.volume0!=null?c.volume0:c.v)||0};}).filter(function(c){return isFinite(c.o)&&isFinite(c.c)&&c.t>0;}).sort(function(a,b){return a.t-b.t;});
+  /* Lighter's current endpoint is GET /api/v1/candles: ms timestamps, at most 500 candles per call, candles in "c".
+     Page backwards to cover the requested range; the old /candlesticks path is only a fallback. */
+  var norm=function(arr){return (arr||[]).map(function(c){var t=+(c.t!=null?c.t:c.timestamp);if(t<1e11)t*=1000;return {t:t,o:+(c.o!=null?c.o:c.open),h:+(c.h!=null?c.h:c.high),l:+(c.l!=null?c.l:c.low),c:+(c.c!=null?c.c:c.close),v:+(c.v!=null?c.v:c.volume0)||0};}).filter(function(c){return isFinite(c.o)&&isFinite(c.c)&&c.t>0;});};
+  var get=async function(path,a,b2,n){var r=await fetch(LT_API+path+'?market_id='+id+'&resolution='+base+'&start_timestamp='+Math.floor(a)+'&end_timestamp='+Math.floor(b2)+'&count_back='+n);
+    var j=null;try{j=await r.json();}catch(e){}
+    if(!r.ok||(j&&j.code!=null&&j.code!==200&&!(j.c||j.candlesticks)))throw new Error('candles http '+r.status+(j&&j.message?' '+String(j.message).slice(0,60):''));
+    return norm(j&&(j.c||j.candlesticks||j.candles||j.data));};
+  var want=Math.min(3000,Math.ceil((end-start)/biv)+2),out=[],e=end,lastErr=null,path=window.LT_CPATH||'/api/v1/candles';
+  for(var pg=0;pg<8&&out.length<want;pg++){
+    var n=Math.min(500,want-out.length+1),a=Math.max(start,e-n*biv),rows=null;
+    try{rows=await get(path,a,e,n);}
+    catch(err){lastErr=err;if(pg===0){var alt=path==='/api/v1/candles'?'/api/v1/candlesticks':'/api/v1/candles';try{rows=await get(alt,a,e,n);path=alt;}catch(err2){lastErr=err;}}}
+    if(!rows||!rows.length)break;
+    window.LT_CPATH=path;
+    var first=rows.reduce(function(m,c){return Math.min(m,c.t);},Infinity);out=rows.concat(out);
+    if(first<=start||rows.length<Math.min(n,2))break;e=first-1;
+  }
+  if(!out.length)throw (lastErr||new Error('no Lighter candles'));
+  var seen={};out=out.filter(function(c){if(seen[c.t])return false;seen[c.t]=1;return true;});
+  return out.sort(function(x,y){return x.t-y.t;});
 }
 async function icFetchLt(coin,tf,start,end){
   var sym=String(coin).slice(3),id=LT_MKT[sym];
@@ -3527,8 +3540,8 @@ async function icFetchLt(coin,tf,start,end){
   if(id==null)throw new Error('no market'+(le?' ('+le+')':''));
   /* Lighter serves 1m 5m 15m 30m 1h 4h 12h 1d 1w. Every other timeframe is built from a smaller one,
      and if a native timeframe fails it is rebuilt from the next smaller one, so every timeframe has data. */
-  var B={'1m':60000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'4h':14400000,'12h':43200000,'1d':86400000,'1w':604800000};
-  var M={'3m':'1m','2h':'1h','8h':'4h','3d':'1d','1M':'1d'};
+  var B={'1m':60000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'4h':14400000,'12h':43200000,'1d':86400000};
+  var M={'3m':'1m','2h':'1h','8h':'4h','3d':'1d','1w':'1d','1M':'1d'};
   var F={'1w':'1d','12h':'4h','1d':'4h','4h':'1h','1h':'15m','30m':'15m','15m':'5m','5m':'1m'};
   var base=M[tf]||tf;if(!B[base])throw new Error('timeframe');
   var rows,used=base;
