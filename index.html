@@ -2499,6 +2499,7 @@ function pbApply(pb){
   if(pb&&typeof pb==='object'){startPref=typeof pb.st==='string'?pb.st:'';tdLayout=Array.isArray(pb.lay)?pb.lay:[];if(typeof tdApplyLayout==='function'&&document.getElementById('td-grid'))try{tdApplyLayout();}catch(e){}if(pb.ob&&typeof pb.ob==='object'&&(+pb.ob.s||0)>=onbState.s)onbState={s:+pb.ob.s||0,x:pb.ob.x?1:0,d:pb.ob.d?1:0};qlOn=pb.ql!==false;riskPt=parseFloat(pb.rpt)>0?parseFloat(pb.rpt):0;applyQl();playbook=Array.isArray(pb.notes)?pb.notes:[];tourDone=pb.tour===true;
     balMode=pb.bal==='closed'?'closed':'live';if(pb.th&&typeof ittApplyTheme==='function')ittApplyTheme(pb.th,true);
     if(pb.wl&&typeof pb.wl==='object'&&!Array.isArray(pb.wl)){const m={};Object.keys(pb.wl).slice(0,50).forEach(k=>{if(typeof pb.wl[k]==='string'&&pb.wl[k].trim())m[k.toLowerCase()]=pb.wl[k].trim().slice(0,30);});walletLabels=m;try{localStorage.setItem('tj2_wallet_labels',JSON.stringify(m));}catch(e){}}
+    if(pb.lk&&typeof pb.lk==='object'&&!Array.isArray(pb.lk)){const m={};Object.keys(pb.lk).slice(0,50).forEach(k=>{if(typeof pb.lk[k]==='string'&&pb.lk[k]&&pb.lk[k].length<=800)m[k.toLowerCase()]=pb.lk[k];});try{localStorage.setItem('tj2_lt_keys',JSON.stringify(m));}catch(e){}}
     if(pb.wx&&typeof pb.wx==='object'&&!Array.isArray(pb.wx)){const m={};Object.keys(pb.wx).slice(0,50).forEach(k=>{if(pb.wx[k]==='hl'||pb.wx[k]==='lt')m[k.toLowerCase()]=pb.wx[k];});try{localStorage.setItem('tj2_wallet_ex',JSON.stringify(m));}catch(e){}}
     psHidden=strs(pb.hp).slice(0,300);
     pairAlias={};if(pb.pa&&typeof pb.pa==='object'&&!Array.isArray(pb.pa)){Object.keys(pb.pa).slice(0,500).forEach(k=>{const v=pb.pa[k];if(typeof v==='string'&&v.trim()&&k.trim())pairAlias[k.trim().slice(0,40)]=v.trim().slice(0,40);});}
@@ -2511,7 +2512,7 @@ function pbApply(pb){
 let balMode='live';
 let pairAlias={}; // ticker -> combined name (display only; trades keep their own ticker)
 let psHidden=[]; // pairs hidden from the Summary table only (numbers and charts still count them)
-function pbData(){return {notes:playbook,setups:pbSetups,tags:pbTags,descs:pbDescs,tour:tourDone,risk:riskCfg,bal:balMode,th:(typeof ittTheme==='string'?ittTheme:'violet'),hp:psHidden,pa:pairAlias,st:startPref,ql:qlOn,rpt:riskPt,ob:onbState,lay:tdLayout,wl:walletLabels,wx:wxMap()};}
+function pbData(){return {notes:playbook,setups:pbSetups,tags:pbTags,descs:pbDescs,tour:tourDone,risk:riskCfg,bal:balMode,th:(typeof ittTheme==='string'?ittTheme:'violet'),hp:psHidden,pa:pairAlias,st:startPref,ql:qlOn,rpt:riskPt,ob:onbState,lay:tdLayout,wl:walletLabels,wx:wxMap(),lk:lkMap()};}
 try{pbApply(JSON.parse(localStorage.getItem('tj2_playbook')||'null'));}catch(e){}
 let customPairs=[];
 
@@ -3407,7 +3408,7 @@ async function icLiveFetch(){
   if(!ic||!icPosOn()||!hlWallets||!hlWallets.length||icLive.busy)return;
   var coin=ic.coin,dex=String(coin).indexOf(':')>0?String(coin).split(':')[0]:'';icLive.busy=true;
   try{
-    if(String(coin).indexOf('lt:')===0){var ll=[];for(var wi=0;wi<hlWallets.length;wi++){var sn=await ltSnapshot(hlWallets[wi]);if(sn)sn.pos.forEach(function(p){if(p.coin===String(coin).slice(3))ll.push({k:'en',p:p.en});});}
+    if(String(coin).indexOf('lt:')===0){var ll=[];for(var wi=0;wi<hlWallets.length;wi++){var sn=await ltSnapshot(hlWallets[wi]);if(sn)sn.pos.forEach(function(p){if(p.coin===String(coin).slice(3)){ll.push({k:'en',p:p.en});if(p.sl!=null)ll.push({k:'sl',p:p.sl});if(p.tp!=null)ll.push({k:'tp',p:p.tp});}});}
       var wasL=JSON.stringify(icLive.lines),nowL=JSON.stringify(ll);if(ic&&ic.coin===coin){icLive.coin=coin;icLive.lines=ll;icLive.at=Date.now();if(wasL!==nowL)icRender();}return;}
     var post=function(b){if(dex)b.dex=dex;return fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json();});};
     var res=await Promise.all(hlWallets.map(function(w){return Promise.all([post({type:'clearinghouseState',user:w}),post({type:'frontendOpenOrders',user:w})]);}));
@@ -7370,7 +7371,7 @@ function renderHlStatus(){
         const lb=wlGet(w);
         return `<div class="hl-wallet-row" title="${w}">
           <span class="hl-addr" onclick="wlEdit(${i})">${lb?lb.replace(/[<>&"]/g,'')+' <span style="color:#8493a1;font-size:.78em">'+short+'</span>':short}</span>
-          <button class="ql-icon-btn wx-btn" onclick="wxEdit(${i})" title="Exchange to sync" aria-label="Exchange to sync">${wxLabel(w)}</button>
+          <button class="ql-icon-btn wx-btn" onclick="wxEdit(${i})" title="Exchange to sync" aria-label="Exchange to sync">${wxLabel(w)}</button>${wxOn(w,'lt')?`<button class="ql-icon-btn wx-btn" onclick="lkEdit(${i})" title="Lighter read-only key (shows your SL and TP)" aria-label="Lighter read-only key">${lkGet(w)?'Key ✓':'Add key'}</button>`:''}
           <button class="ql-icon-btn" onclick="wlEdit(${i})" title="Name this wallet" aria-label="Name this wallet">🏷️</button>
           <button class="ql-icon-btn hl-star${i===0?' on':''}" onclick="starHlWallet(${i})" title="${i===0?'Default wallet for your balance':'Use this wallet for your balance'}" aria-label="${i===0?'Default wallet for your balance':'Use this wallet for your balance'}" aria-pressed="${i===0?'true':'false'}">${i===0?'★':'☆'}</button>
           <button class="ql-icon-btn" onclick="editHlWallet(${i})" title="Edit" style="color:#0077c0">✏️</button>
@@ -7416,6 +7417,18 @@ var WX_KEY='tj2_wallet_ex';
 function wxMap(){try{return JSON.parse(localStorage.getItem('tj2_wallet_ex')||'{}')||{};}catch(e){return {};}}
 function wxGet(w){var v=wxMap()[String(w).toLowerCase()];return v==='hl'||v==='lt'?v:'both';}
 function wxSet(w,v){var m=wxMap();if(v==='hl'||v==='lt')m[String(w).toLowerCase()]=v;else delete m[String(w).toLowerCase()];safeSetItem('tj2_wallet_ex',JSON.stringify(m));try{pbPersist();}catch(e){}}
+function lkMap(){try{return JSON.parse(localStorage.getItem('tj2_lt_keys')||'{}')||{};}catch(e){return {};}}
+function lkGet(w){return lkMap()[String(w).toLowerCase()]||'';}
+function lkSet(w,v){var m=lkMap(),k=String(w).toLowerCase();if(v)m[k]=v;else delete m[k];safeSetItem('tj2_lt_keys',JSON.stringify(m));try{Object.keys(ltSnapCache).forEach(function(x){delete ltSnapCache[x];});}catch(e){}try{pbPersist();}catch(e){}}
+async function lkEdit(i){var w=hlWallets[i];if(!w)return;
+  var v=await uiPrompt('Paste a read-only API token from your Lighter account. It can only view your account, so your stop loss and take profit show on the chart. It cannot trade or withdraw. Leave it empty to remove it.',lkGet(w),{title:'Lighter read-only key',ok:'Save',placeholder:'ro:…'});
+  if(v===null)return;v=v.trim();
+  if(v&&!/^[\x21-\x7e]{10,800}$/.test(v)){uiAlert("That doesn't look like a Lighter token. Copy the whole token and try again.");return;}
+  lkSet(w,v);renderHlStatus();if(!v)return;
+  try{var sn=await ltSnapshot(w,true);var e=ltOrdErr[String(w).toLowerCase()];
+    if(e)uiAlert('Saved, but Lighter did not accept this key ('+e+'). Check that it is a read-only token for this wallet and that it has not expired.');
+    else{var n=sn?sn.pos.filter(function(q){return q.sl!=null||q.tp!=null;}).length:0;uiAlert(n?'Key works. Stop loss and take profit now show for '+n+' open position'+(n===1?'':'s')+'.':'Key works. Your stop loss and take profit will show when you have an open position with them set.');}
+  }catch(err){uiAlert('Saved, but Lighter could not be reached to check it. Try again in a moment.');}}
 function wxOn(w,k){var v=wxGet(w);return v==='both'||v===k;}
 function wxLabel(w){var v=wxGet(w);return v==='hl'?'HL':v==='lt'?'LT':'HL+LT';}
 function wxChoose(cur,title){return new Promise(function(resolve){
@@ -8464,7 +8477,8 @@ async function syncLighter(opts){
   }finally{ltSyncing=false;}
 }
 
-const ltSnapCache={};
+const ltSnapCache={},ltOrdErr={};
+async function ltActiveOrders(acct,token){let last=null;for(const p of [{account_index:String(acct),auth:token},{account_index:String(acct),authorization:token}]){try{const j=await ltGet('/api/v1/accountActiveOrders',p);return Array.isArray(j.orders)?j.orders:[];}catch(e){if(e instanceof TypeError)throw e;last=e;}}throw last||new Error('orders');}
 async function ltSnapshot(wallet,force){
   if(!exOn('lighter'))return null;
   const c=ltSnapCache[wallet];
@@ -8472,19 +8486,28 @@ async function ltSnapshot(wallet,force){
   const idxs=ltIdxCache[wallet]&&ltIdxCache[wallet].length?ltIdxCache[wallet]:await ltAccountIndexes(wallet);
   if(idxs.length)ltIdxCache[wallet]=idxs;
   if(!idxs.length){ltSnapCache[wallet]={t:Date.now(),v:null};return null;}
-  let total=0,unrealized=0;const pos=[];
+  let total=0,unrealized=0;const pos=[];const tok=lkGet(wallet),wk=String(wallet).toLowerCase();delete ltOrdErr[wk];
   for(const i of idxs){
     const j=await ltGet('/api/v1/account',{by:'index',value:String(i)});
-    const a=(j.accounts||[])[0];if(!a)continue;
+    const a=(j.accounts||[])[0];if(!a)continue;const p0=pos.length;
     total+=parseFloat(a.total_asset_value)||0;
     (a.positions||[]).forEach(p=>{
       const sz=parseFloat(p.position)||0;if(!(Math.abs(sz)>1e-9))return;
       const up=parseFloat(p.unrealized_pnl)||0;unrealized+=up;
       const sg=Number(p.sign);const long=sg?sg>0:sz>0;
-      pos.push({coin:String(p.symbol||('M'+p.market_id)).replace(/[-\/ ]?(USDC|PERP)$/i,''),long:long,sz:Math.abs(sz),en:parseFloat(p.avg_entry_price)||0,up:up,sl:null,tp:null,r:null});
+      pos.push({coin:String(p.symbol||('M'+p.market_id)).replace(/[-\/ ]?(USDC|PERP)$/i,''),long:long,sz:Math.abs(sz),en:parseFloat(p.avg_entry_price)||0,up:up,sl:null,tp:null,r:null,mid:Number(p.market_id)});
     });
+    /* stop loss and take profit need the wallet's read-only key; Lighter keeps open orders private */
+    if(tok&&pos.length>p0){
+      try{const od=await ltActiveOrders(i,tok);
+        od.forEach(o=>{const ty=String(o.type||'').toLowerCase(),k=ty.indexOf('stop-loss')===0?'sl':ty.indexOf('take-profit')===0?'tp':null;if(!k)return;
+          const px=parseFloat(o.trigger_price)>0?parseFloat(o.trigger_price):parseFloat(o.price);if(!(px>0))return;
+          for(let q=p0;q<pos.length;q++){const ps=pos[q];if(ps.mid!==Number(o.market_index))continue;if(o.is_ask!=null&&!!o.is_ask!==ps.long)continue;
+            if(ps[k]==null||Math.abs(px-ps.en)<Math.abs(ps[k]-ps.en))ps[k]=px;}});
+      }catch(e){ltOrdErr[wk]=(e&&e.message)?e.message:'error';}
+    }
   }
-  pos.forEach(function(q){q.ch='lt:'+q.coin;});const v={total:total,unrealized:unrealized,pos:pos};ltSnapCache[wallet]={t:Date.now(),v:v};return v;
+  pos.forEach(function(q){q.ch='lt:'+q.coin;if(q.sl!=null){const rk=Math.abs(q.en-q.sl)*q.sz;q.r=rk?q.up/rk:null;}});const v={total:total,unrealized:unrealized,pos:pos};ltSnapCache[wallet]={t:Date.now(),v:v};return v;
 }
 async function ltSnapshotWallets(wallets){
   wallets=(wallets||[]).filter(function(w){return wxOn(w,'lt');});
