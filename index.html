@@ -2069,6 +2069,11 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
 .wx-opts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .wx-opts .ui-dlg-btn{width:100%;min-height:46px}
 .wx-btn{font-size:.68rem !important;font-weight:700;border:1px solid rgba(127,140,155,.45) !important;border-radius:7px !important;padding:3px 7px !important;width:auto !important;min-width:0 !important;height:auto !important;opacity:1 !important;letter-spacing:.02em}
+
+.sh-dlg{width:min(720px,94vw);max-width:none}
+.sh-cv{display:block;width:100%;height:auto;border-radius:12px;margin:12px 0 10px;background:#07090d}
+.sh-hide{display:flex;align-items:center;gap:8px;font-size:.9rem;margin-bottom:6px;cursor:pointer}
+.sh-btns{flex-wrap:wrap;gap:8px}
 </style>
 </head>
 <body>
@@ -2170,7 +2175,7 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
         <div class="cal-month" id="cal-month-label"></div>
         <button class="nav-btn" onclick="changeMonth(1)">&#8250;</button>
       </div>
-      <button class="today-btn" onclick="goToday()">Today</button>
+      <button class="today-btn" onclick="shOpen('month',currentYear,currentMonth)" title="Share this month as an image">Share</button><button class="today-btn" onclick="goToday()">Today</button>
       <button class="theme-toggle" id="theme-toggle" onclick="toggleTheme()" title="Toggle dark / light">🌙</button>
     </div>
     <div id="risk-strip" class="risk-strip" style="display:none"></div>
@@ -2453,7 +2458,7 @@ body .dock .dock-item:focus-visible,body .top-ic:focus-visible,body .privacy-tog
       </div>
       <div id="detail-content"></div>
       <div style="margin-top:14px">
-        <button class="edit-btn" id="detail-edit-btn">✏️ Edit Trade</button>
+        <button class="edit-btn" id="detail-share-btn" onclick="shTradeFromDetail()">Share</button><button class="edit-btn" id="detail-edit-btn">✏️ Edit Trade</button>
       </div>
     </div>
   </div>
@@ -6653,8 +6658,82 @@ function openTradeDetail(dk,idx){
     ${t.screenshots&&t.screenshots.length?`<div class="ss-grid" style="margin-bottom:9px">${t.screenshots.map((s,si)=>`<div class="ss-thumb"><img src="${s}" onclick="openLightbox('${dk}',${idx},${si})" style="cursor:pointer"></div>`).join('')}</div>`:''}
     ${ytId?`<div style="margin-top:8px"><div style="font-size:0.6rem;color:#8493a1;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">Video</div>${ytThumb(ytId,t.youtube)}</div>`:''}`;
   document.getElementById('detail-edit-btn').onclick=()=>startEdit(dk,idx);
+  {const sb=document.getElementById('detail-share-btn');if(sb)sb.style.display=(t.result==='Open'||!isFinite(parseFloat(t.pnl)))?'none':'';}
   document.getElementById('detail-overlay').classList.add('open');
 }
+// ── Share cards: a clean P&L image for a trade or a month, made in the browser ──
+function shHideGet(){try{return localStorage.getItem('itt_share_hide')==='1';}catch(e){return false;}}
+function shHideSet(v){try{localStorage.setItem('itt_share_hide',v?'1':'0');}catch(e){}}
+function shAcc(){var a='';try{a=getComputedStyle(document.body).getPropertyValue('--acc').trim()||getComputedStyle(document.documentElement).getPropertyValue('--acc').trim();}catch(e){}return /^#|^rgb/.test(a)?a:'#0077C0';}
+function shMoney(v){var a=Math.abs(v);return (v<0?'-':'+')+'$'+a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function shPair(t){var p=String(t.pair||'Trade');if(p.indexOf(':')>0)p=p.split(':')[1];p=p.replace(/\.0$/,'').replace(/[-\/ ]?(USDC|USDT|PERP)$/i,'');return p.toUpperCase();}
+function shVenue(t){return t.source==='hyperliquid'?'Hyperliquid':t.source==='lighter'?'Lighter':t.source==='aster'?'Aster':'';}
+function shRound(x,X,Y,W,H,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+H,r);x.arcTo(X+W,Y+H,X,Y+H,r);x.arcTo(X,Y+H,X,Y,r);x.arcTo(X,Y,X+W,Y,r);x.closePath();}
+function shBase(x,W,H,acc,date){
+  var g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#07090d');g.addColorStop(1,'#0d1420');x.fillStyle=g;x.fillRect(0,0,W,H);
+  var rg=x.createRadialGradient(W*0.85,H*0.1,10,W*0.85,H*0.1,W*0.6);rg.addColorStop(0,acc+'55');rg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=rg;x.fillRect(0,0,W,H);
+  x.fillStyle=acc;shRound(x,64,58,46,46,12);x.fill();
+  x.fillStyle='#fff';x.font='800 30px Inter,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('i',87,82);
+  x.textAlign='left';x.font='700 30px Inter,system-ui,sans-serif';x.fillText('iTrackTrades',124,83);
+  x.textAlign='right';x.fillStyle='rgba(255,255,255,.6)';x.font='500 26px Inter,system-ui,sans-serif';x.fillText(date,W-64,83);
+  x.textAlign='left';x.fillStyle='rgba(255,255,255,.45)';x.font='500 22px Inter,system-ui,sans-serif';x.fillText('Tracked with iTrackTrades  ·  itracktrades.com',64,H-50);
+}
+function shStat(x,X,Y,k,v){x.fillStyle='rgba(255,255,255,.5)';x.font='600 20px Inter,system-ui,sans-serif';x.fillText(k.toUpperCase(),X,Y);x.fillStyle='#fff';x.font='700 32px Inter,system-ui,sans-serif';x.fillText(v,X,Y+42);}
+function shDrawTrade(cv,dk,t,hide){
+  var W=1200,H=675,x=cv.getContext('2d');cv.width=W;cv.height=H;var acc=shAcc();
+  var d=new Date(dk+'T12:00:00');shBase(x,W,H,acc,d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}));
+  var pnl=parseFloat(t.pnl)||0,up=pnl>=0,col=up?'#22c55e':'#ef4444',long=t.direction==='Long';
+  x.textBaseline='alphabetic';x.textAlign='left';x.fillStyle='#fff';x.font='800 64px Inter,system-ui,sans-serif';var pr=shPair(t);x.fillText(pr,64,210);
+  var pw=x.measureText(pr).width,bx=64+pw+22;
+  if(t.direction){x.fillStyle=long?'rgba(34,197,94,.16)':'rgba(239,68,68,.16)';shRound(x,bx,166,long?104:118,50,12);x.fill();x.fillStyle=long?'#22c55e':'#ef4444';x.font='800 24px Inter,system-ui,sans-serif';x.fillText(long?'LONG':'SHORT',bx+18,200);bx+=(long?104:118)+14;}
+  var vn=shVenue(t);if(vn){x.fillStyle='rgba(255,255,255,.55)';x.font='600 24px Inter,system-ui,sans-serif';x.fillText(vn,bx+4,200);}
+  var en=parseFloat(t.entry_price),ex=parseFloat(t.exit_price),mv=(en>0&&ex>0)?((ex-en)/en*100*(long?1:-1)):null;
+  x.fillStyle=col;x.font='800 150px Inter,system-ui,sans-serif';
+  var big=hide?(mv!=null?(mv>=0?'+':'')+mv.toFixed(2)+'%':(up?'WIN':'LOSS')):shMoney(pnl);x.fillText(big,58,400);
+  x.fillStyle='rgba(255,255,255,.55)';x.font='600 26px Inter,system-ui,sans-serif';x.fillText(hide?(mv!=null?'Price move in the trade’s direction':''):(mv!=null?'Net P&L  ·  '+(mv>=0?'+':'')+mv.toFixed(2)+'% price move':'Net P&L after fees and funding'),64,448);
+  var sx=64,st=[];if(en>0)st.push(['Entry',fmtPrice(en)]);if(ex>0)st.push(['Exit',fmtPrice(ex)]);
+  try{var h=getHeldRange(t,dk);if(h)st.push(['Held',h.days+' day'+(h.days>1?'s':'')]);}catch(e){}
+  if(t.setup)st.push(['Setup',String(t.setup).slice(0,18)]);
+  st.slice(0,4).forEach(function(s){shStat(x,sx,528,s[0],s[1]);sx+=270;});
+}
+function shMonthData(y,m){
+  var days={},n=0,w=0,net=0,pre=y+'-'+String(m+1).padStart(2,'0')+'-';
+  Object.keys(data).forEach(function(dk){if(dk.indexOf(pre)!==0)return;(data[dk].trades||[]).forEach(function(t){if(t.archived||t.result==='Open'||t.is_draft&&false)return;var p=parseFloat(t.pnl);if(!isFinite(p))return;n++;if(p>0)w++;net+=p;days[dk]=(days[dk]||0)+p;});});
+  return {days:days,n:n,w:w,net:net};
+}
+function shDrawMonth(cv,y,m,hide){
+  var W=1200,H=675,x=cv.getContext('2d');cv.width=W;cv.height=H;var acc=shAcc();
+  var M=shMonthData(y,m),label=new Date(y,m,15).toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  shBase(x,W,H,acc,'Monthly recap');
+  x.textBaseline='alphabetic';x.textAlign='left';x.fillStyle='#fff';x.font='800 60px Inter,system-ui,sans-serif';x.fillText(label,64,200);
+  var up=M.net>=0,col=up?'#22c55e':'#ef4444',wr=M.n?Math.round(M.w/M.n*100):0;
+  x.fillStyle=hide?'#fff':col;x.font='800 132px Inter,system-ui,sans-serif';x.fillText(hide?wr+'% win rate':shMoney(M.net),58,362);
+  var dk=Object.keys(M.days),gd=dk.filter(function(k){return M.days[k]>0;}).length;
+  shStat(x,64,440,'Trades',String(M.n));shStat(x,284,440,'Win rate',wr+'%');shStat(x,504,440,'Green days',gd+' of '+dk.length);
+  // daily bars
+  var n=new Date(y,m+1,0).getDate(),X0=64,X1=W-64,Y0=540,HH=70,bw=(X1-X0)/n,mx=Math.max.apply(null,dk.map(function(k){return Math.abs(M.days[k]);}).concat([1]));
+  x.strokeStyle='rgba(255,255,255,.15)';x.lineWidth=1;x.beginPath();x.moveTo(X0,Y0+HH/2);x.lineTo(X1,Y0+HH/2);x.stroke();
+  for(var i=1;i<=n;i++){var k=y+'-'+String(m+1).padStart(2,'0')+'-'+String(i).padStart(2,'0'),v=M.days[k];if(v==null)continue;var h=Math.max(3,Math.abs(v)/mx*(HH/2-2));x.fillStyle=v>=0?'#22c55e':'#ef4444';shRound(x,X0+(i-1)*bw+bw*0.2,v>=0?Y0+HH/2-h:Y0+HH/2,bw*0.6,h,3);x.fill();}
+}
+async function shBlob(cv){return await new Promise(function(r){cv.toBlob(r,'image/png');});}
+function shOpen(kind,a,b){
+  document.getElementById('sh-back')?.remove();
+  var back=document.createElement('div');back.className='ui-dlg-back';back.id='sh-back';
+  back.innerHTML='<div class="ui-dlg sh-dlg" role="dialog" aria-modal="true" aria-labelledby="sh-title"><div class="ui-dlg-title" id="sh-title">Share '+(kind==='month'?'your month':'this trade')+'</div><canvas id="sh-cv" class="sh-cv" width="1200" height="675"></canvas><label class="sh-hide"><input type="checkbox" id="sh-hide"'+(shHideGet()?' checked':'')+'> Hide dollar amounts</label><div class="ui-dlg-btns sh-btns"><button type="button" class="ui-dlg-btn" id="sh-close">Close</button><button type="button" class="ui-dlg-btn" id="sh-copy">Copy image</button><button type="button" class="ui-dlg-btn" id="sh-dl">Download</button><button type="button" class="ui-dlg-btn primary" id="sh-share">Share</button></div></div>';
+  document.body.appendChild(back);
+  var cv=back.querySelector('#sh-cv'),draw=function(){var h=back.querySelector('#sh-hide').checked;if(kind==='month')shDrawMonth(cv,a,b,h);else shDrawTrade(cv,a,((data[a]||{}).trades||[])[b]||{},h);};
+  var name=function(){return 'itracktrades-'+(kind==='month'?a+'-'+String(b+1).padStart(2,'0'):a)+'.png';};
+  draw();
+  back.querySelector('#sh-hide').onchange=function(){shHideSet(this.checked);draw();};
+  var close=function(){back.remove();};back.querySelector('#sh-close').onclick=close;back.addEventListener('click',function(e){if(e.target===back)close();});
+  back.querySelector('#sh-dl').onclick=async function(){var bl=await shBlob(cv);var u=URL.createObjectURL(bl),l=document.createElement('a');l.href=u;l.download=name();document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);};
+  back.querySelector('#sh-copy').onclick=async function(){try{var bl=await shBlob(cv);await navigator.clipboard.write([new ClipboardItem({'image/png':bl})]);this.textContent='Copied';}catch(e){uiAlert('This browser can\'t copy images. Use Download or Share instead.');}};
+  var sb=back.querySelector('#sh-share');
+  sb.onclick=async function(){var bl=await shBlob(cv),f=new File([bl],name(),{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});}catch(e){}}
+    else{var txt=encodeURIComponent(kind==='month'?'My month, tracked with @iTrackTrades':'Tracked with @iTrackTrades');window.open('https://x.com/intent/post?text='+txt,'_blank','noopener');uiAlert('Download or copy the image, then attach it to your post on X.');}};
+}
+function shTradeFromDetail(){if(editingDk!=null&&editingIdx!=null)shOpen('trade',editingDk,editingIdx);}
 function closeDetailOverlay(e){if(e.target===document.getElementById('detail-overlay'))closeDetailDirect();}
 function closeDetailDirect(){document.getElementById('detail-overlay').classList.remove('open');}
 
