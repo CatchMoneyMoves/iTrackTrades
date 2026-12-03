@@ -6672,8 +6672,10 @@ function shRound(x,X,Y,W,H,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+
 function shBase(x,W,H,acc,date){
   var g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#07090d');g.addColorStop(1,'#0d1420');x.fillStyle=g;x.fillRect(0,0,W,H);
   var rg=x.createRadialGradient(W*0.85,H*0.1,10,W*0.85,H*0.1,W*0.6);rg.addColorStop(0,acc+'55');rg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=rg;x.fillRect(0,0,W,H);
-  x.fillStyle=acc;shRound(x,64,58,46,46,12);x.fill();
-  x.fillStyle='#fff';x.font='800 30px Inter,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('i',87,82);
+  var lg=window.__shLogo;
+  if(lg&&lg.complete&&lg.naturalWidth){x.save();shRound(x,64,58,46,46,12);x.clip();x.drawImage(lg,64,58,46,46);x.restore();}
+  else{x.fillStyle=acc;shRound(x,64,58,46,46,12);x.fill();x.fillStyle='#fff';x.font='800 30px Inter,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('i',87,82);}
+  x.textBaseline='middle';x.fillStyle='#fff';
   x.textAlign='left';x.font='700 30px Inter,system-ui,sans-serif';x.fillText('iTrackTrades',124,83);
   x.textAlign='right';x.fillStyle='rgba(255,255,255,.6)';x.font='500 26px Inter,system-ui,sans-serif';x.fillText(date,W-64,83);
   x.textAlign='left';x.fillStyle='rgba(255,255,255,.45)';x.font='500 22px Inter,system-ui,sans-serif';x.fillText('Tracked with iTrackTrades  ·  itracktrades.com',64,H-50);
@@ -6724,6 +6726,7 @@ function shOpen(kind,a,b){
   var cv=back.querySelector('#sh-cv'),draw=function(){var h=back.querySelector('#sh-hide').checked;if(kind==='month')shDrawMonth(cv,a,b,h);else shDrawTrade(cv,a,((data[a]||{}).trades||[])[b]||{},h);};
   var name=function(){return 'itracktrades-'+(kind==='month'?a+'-'+String(b+1).padStart(2,'0'):a)+'.png';};
   draw();
+  {var bl=document.querySelector('.brand-logo');if(bl&&bl.src){var im=new Image();im.onload=function(){window.__shLogo=im;draw();};im.src=bl.src;}}
   back.querySelector('#sh-hide').onchange=function(){shHideSet(this.checked);draw();};
   var close=function(){back.remove();};back.querySelector('#sh-close').onclick=close;back.addEventListener('click',function(e){if(e.target===back)close();});
   back.querySelector('#sh-dl').onclick=async function(){var bl=await shBlob(cv);var u=URL.createObjectURL(bl),l=document.createElement('a');l.href=u;l.download=name();document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);};
