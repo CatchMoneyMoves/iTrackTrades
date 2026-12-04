@@ -1942,6 +1942,8 @@ body,body .main{background:var(--bg-app) !important}
 
 /* ---- Top bar: one sticky command strip ---- */
 body .topbar{background:var(--hdr-bg) !important;border-bottom:1px solid var(--hdr-bd) !important;-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);position:sticky;top:0;z-index:60}
+@media(max-width:768px){html body .topbar{padding-top:calc(env(safe-area-inset-top,0px) + 8px) !important}}
+html,body{overscroll-behavior:none}.ic-stage,.ic-stage canvas{touch-action:none;-webkit-user-select:none;user-select:none}
 
 /* ---- Segmented nav (desktop top bar and phone bottom bar) ---- */
 body .dock{background:var(--nav-bg) !important;border:1px solid var(--nav-bd) !important;box-shadow:none !important;border-radius:14px !important;padding:4px !important}
@@ -4021,6 +4023,7 @@ function icWire(){
   function openSet(){setp.hidden=false;icSetRender();}
   root.addEventListener('selectstart',function(e){if(ic!==me)return;if(window.matchMedia&&matchMedia('(pointer:coarse)').matches&&!(e.target&&e.target.closest&&e.target.closest('input,textarea')))e.preventDefault();});
   cv.addEventListener('contextmenu',function(e){e.preventDefault();if(e.pointerType==='touch'||ic!==me)return;icCtx(e);});
+  var stg0=root.querySelector('.ic-stage');if(stg0)stg0.addEventListener('touchmove',function(e){if(ic===me&&!(e.target.closest&&e.target.closest('input,textarea,select')))e.preventDefault();},{passive:false});
   document.addEventListener('pointerdown',function(e){if(ic===me&&me.crossStick&&!cv.contains(e.target)&&e.target!==cv){me.crossStick=false;me.hover=null;icRender();}},true);
   cv.addEventListener('pointerdown',async function(e){
     if(e.button===2)return;
@@ -4035,7 +4038,8 @@ function icWire(){
       var f=icFind(p.x,p.y,tol);
       if(f&&me.draws[f.idx].lock){me.sel=f.idx;me.drag={mode:'pan',x:p.x,y:p.y,off:me.off,lo:me.lo,hi:me.hi};}
       else if(f){me.sel=f.idx;me.hover=p;me.drag={mode:f.part==='body'?'move':'handle',idx:f.idx,part:f.part,x:p.x,y:p.y,orig:JSON.parse(JSON.stringify(me.draws[f.idx].pts))};}
-      else if(p.x>icPW()){me.sel=-1;me.drag={mode:'yscale',y:p.y,lo:me.lo,hi:me.hi};}
+      else if(p.x>icPW()-(e.pointerType==='touch'?30:0)){me.sel=-1;me.drag={mode:'yscale',y:p.y,lo:me.lo,hi:me.hi,k:e.pointerType==='touch'?0.011:0.006};}
+      else if(p.y>icPH()-(e.pointerType==='touch'?18:0)){me.sel=-1;me.drag={mode:'xscale',x:p.x,bw:me.barW,k:e.pointerType==='touch'?0.009:0.006};}
       else{me.sel=-1;me.drag={mode:'pan',x:p.x,y:p.y,off:me.off,lo:me.lo,hi:me.hi,nodY:p.y>icPH()};
         if(e.pointerType==='touch'){var g0=me.drag;me.lpT=setTimeout(function(){if(ic===me&&me.drag===g0&&!g0.moved){me.drag={mode:'cross'};me.hover=p;me.crossStick=true;try{var sl=window.getSelection&&getSelection();if(sl&&sl.removeAllRanges)sl.removeAllRanges();}catch(x){}if(navigator.vibrate)try{navigator.vibrate(8);}catch(x){}icRender();}},240);}}
       icToolbar();icRender();return;
@@ -4060,7 +4064,8 @@ function icWire(){
     if(e.pointerType!=='touch'||me.tool!=='cursor'||(g&&(g.mode==='move'||g.mode==='handle')))me.hover=p;
     if(g){
       if(g.mode==='pan'){me.off=icClampOff(g.off-(p.x-g.x)/me.barW);var dy=p.y-g.y;if(!g.nodY&&(me.manual||Math.abs(dy)>4)){var dp=(me.inv?-1:1)*dy/(icPH()-16)*(g.hi-g.lo);me.manual=true;me.mlo=g.lo+dp;me.mhi=g.hi+dp;icAutoBtn();}}
-      else if(g.mode==='yscale'){var f=Math.exp((p.y-g.y)*0.006),mid=(g.hi+g.lo)/2,half=(g.hi-g.lo)/2*f;me.manual=true;me.mlo=mid-half;me.mhi=mid+half;icAutoBtn();}
+      else if(g.mode==='xscale'){icZoomTo(g.bw*Math.exp((p.x-g.x)*g.k),g.x);}
+      else if(g.mode==='yscale'){var f=Math.exp((p.y-g.y)*(g.k||0.006)),mid=(g.hi+g.lo)/2,half=(g.hi-g.lo)/2*f;me.manual=true;me.mlo=mid-half;me.mhi=mid+half;icAutoBtn();}
       else if(g.mode==='move'){var di=(p.x-g.x)/me.barW,dp=icP(p.y)-icP(g.y),d=me.draws[g.idx];d.pts=g.orig.map(function(o){return {t:icTI(icIT(o.t)+di),p:o.p+dp};});}
       else if(g.mode==='handle'){var hd=me.draws[g.idx];var np=icPt(p.x,p.y);if(hd.type==='pos')icPosDrag(hd,g.part,np);else if(hd.type==='gc'&&g.part>=2){var bm=Math.max(hd.pts[0].p,hd.pts[1].p),bn=Math.min(hd.pts[0].p,hd.pts[1].p);hd.pts[g.part].p=g.part===2?Math.max(bm,np.p):Math.min(bn,np.p);}else if(hd.type==='gc'){hd.pts[g.part]=np;if(hd.pts.length>=4){var bm2=Math.max(hd.pts[0].p,hd.pts[1].p),bn2=Math.min(hd.pts[0].p,hd.pts[1].p);if(hd.pts[2].p<bm2)hd.pts[2].p=bm2;if(hd.pts[3].p>bn2)hd.pts[3].p=bn2;}}else if(hd.type==='rect'&&g.part===2){hd.pts[1].t=np.t;hd.pts[0].p=np.p;}else if(hd.type==='rect'&&g.part===3){hd.pts[0].t=np.t;hd.pts[1].p=np.p;}else hd.pts[g.part]=np;}
       else if(g.mode==='draft'&&me.draft){me.draft.pts[1]=icPt(p.x,p.y);}
@@ -4075,7 +4080,7 @@ function icWire(){
     if(me.pinch){if(Object.keys(me.ptrs).length<2)me.pinch=null;return;}
     var g=me.drag;me.drag=null;if(!g){if(e.pointerType==='touch'&&!me.crossStick&&me.tool==='cursor'){me.hover=null;icRender();}return;}var p=pos(e);if(g.mode==='cross')return;
     if(e.pointerType==='touch'&&e.type==='pointerup'&&g.mode==='move'&&Math.hypot(p.x-g.x,p.y-g.y)<6&&me.draws[g.idx]&&me.draws[g.idx].type==='fib'){var nw2=Date.now(),lt2=me.lastTap;if(lt2&&nw2-lt2.t<350&&Math.hypot(p.x-lt2.x,p.y-lt2.y)<28){me.lastTap=null;icFibOpen(me.draws[g.idx]);return;}me.lastTap={t:nw2,x:p.x,y:p.y};}
-    if(e.pointerType==='touch'&&e.type==='pointerup'&&((g.mode==='pan'&&!g.moved)||(g.mode==='yscale'&&Math.hypot(p.x-g.x,p.y-g.y)<6))){var nw=Date.now(),lt=me.lastTap;if(lt&&nw-lt.t<350&&Math.hypot(p.x-lt.x,p.y-lt.y)<28){me.lastTap=null;if(p.x>icPW()||p.y>icPH())icAuto();else openSet();return;}me.lastTap={t:nw,x:p.x,y:p.y};}
+    if(e.pointerType==='touch'&&e.type==='pointerup'&&((g.mode==='pan'&&!g.moved)||((g.mode==='yscale'||g.mode==='xscale')&&Math.hypot(p.x-g.x,p.y-(g.y===undefined?p.y:g.y))<6))){var nw=Date.now(),lt=me.lastTap;if(lt&&nw-lt.t<350&&Math.hypot(p.x-lt.x,p.y-lt.y)<28){me.lastTap=null;if(g.mode==='yscale'||g.mode==='xscale'||p.x>icPW()||p.y>icPH())icAuto();else openSet();return;}me.lastTap={t:nw,x:p.x,y:p.y};}
     if(g.mode==='draft'&&me.draft&&me.draft.type==='pos'){icPosFinish(me.draft,Math.hypot(p.x-g.x,p.y-g.y)<6);icFinish();}
     else if(g.mode==='draft'){if(!g.wait&&Math.hypot(p.x-g.x,p.y-g.y)<6){me.waiting=true;}else icFinish();}
     else if(g.mode==='brush'){if(me.draft&&me.draft.pts.length>1)icFinish();else{me.draft=null;icRender();}}
